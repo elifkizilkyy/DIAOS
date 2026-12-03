@@ -88,5 +88,105 @@ There are no workflow-level tests (Temporal test environment) or fault-injection
 
 ## Citation verifier
 
-_Not built yet. Document the workflow, activities, verdict data model, cache, rate limiter and
-record-and-replay layer here as they land._
+_Planned design, not built yet._ Update this section as parts land: the data models, cache, rate
+limiter and record-and-replay layer. Requirements are in [requirements.md](requirements.md).
+
+### Structure
+
+One request starts a **batch workflow**. It runs one **child workflow per paper**, and inside it
+there are **activities per step and per reference**. A single paper is a batch of one.
+
+The activity is Temporal's unit of retry and of recorded progress, so we keep activities small:
+
+| Concern | Why per-reference activities |
+|---|---|
+| S1 crash resume | Completed references stay in history. Only the reference in progress reruns, so references are not processed twice. |
+| S2 retries | A failed lookup retries only that lookup, not the whole paper. |
+| S7 `could_not_verify` | Each reference records which sources answered and which failed. |
+| S8 rate limits | Each source lookup is its own activity and can be rate-limited per source. |
+| Debugging | The Temporal UI shows exactly which reference and step failed. |
+
+The steps run in a fixed order with no LLM-chosen control flow (REQ-F-01). References may run in
+parallel, but results are ordered by reference index, so clean and faulty runs compare directly.
+For scale: about 50 references times about 8 activities is roughly 400 activities per paper, well
+within Temporal's history limits.
+
+### Flow
+
+```mermaid
+flowchart TD
+    REQ["Client request<br/>list of papers (1..N)"] --> FAN
+
+    subgraph BATCH["VerificationBatchWorkflow"]
+        FAN["Start one child workflow per paper<br/>(bounded concurrency)"]
+        AGG["Collect per-paper reports and failures"]
+    end
+
+    FAN --> P1
+    R --> AGG
+    AGG --> OUT["Result to client"]
+
+    subgraph PAPER["PaperVerificationWorkflow (one per paper)"]
+        P1["fetch_paper<br/>open access, or hand-downloaded test-set file<br/>validate the PDF"] --> P2["Step 1: extract_references<br/>references + citing sentences"]
+        P2 --> LOOP{{"For each reference"}}
+
+        subgraph EX["Step 2a: Does the cited paper exist?"]
+            L["lookup_arxiv · lookup_openalex<br/>lookup_crossref · lookup_dblp<br/>(shared cache + per-source rate limit)"] --> M["Deterministic match<br/>DOI / arXiv ID, else title + authors + year"]
+            M --> V{"Existence verdict"}
+        end
+
+        subgraph CS["Step 2b: Does the cited paper support the sentence?"]
+            T["get_full_text<br/>open access or local file, else abstract only"] --> J["judge_claim (LLM)<br/>schema-validated, passage as evidence"]
+            J --> CV{"supported / not_supported / cannot_tell"}
+        end
+
+        LOOP --> L
+        V -- verified --> T
+        V -- "metadata_mismatch / not_found / could_not_verify" --> SKIP["Claim support skipped"]
+        CV --> R["build_report (after all references)<br/>both verdicts + source record + passage"]
+        SKIP --> R
+    end
+```
+
+### Rules the flow enforces
+
+- **Step 2b runs only when step 2a returns `verified`.** Claim support for a paper that may not
+  exist would be a verdict without evidence.
+- **`verified` comes only from the deterministic match** (REQ-F-05). An LLM may propose a
+  candidate for hard cases, but it never decides alone, and every overrule is logged (REQ-F-06).
+- **`could_not_verify` is not `not_found`.** If every source failed after retries, the verdict is
+  `could_not_verify`. Empty or partial results count as "source could not answer", not as "paper
+  does not exist" (S3, S7).
+- **No automatic download of paywalled papers** (REQ-C-01). `fetch_paper` and `get_full_text` use
+  open access, or test-set files downloaded by hand. Without a full text, claim support is mostly
+  `cannot_tell`.
+- **Activities raise errors instead of returning error dicts**, and every activity call has a
+  bounded retry policy and timeout (see #8, #11).
+- **Failed lookups are never cached** (REQ-F-11, S9).
+
+### Where failure scenarios hit
+
+| Step | Scenarios |
+|---|---|
+| `fetch_paper` | S2, S6 (corrupted or placeholder PDF) |
+| `extract_references` | S3 (references missed), S4 (if an LLM parses) |
+| Source lookups | S2, S3, S7, S8, S9 |
+| Deterministic match and existence verdict | S3, S5 |
+| `get_full_text`, `judge_claim` | S4, S5, S6 |
+| Whole workflow | S1 (crash at any point) |
+
+### Ownership and interfaces
+
+| Part | Owner | Issues |
+|---|---|---|
+| Batch workflow, concurrency, cache, rate limits | Elif | #30, #19, #31 |
+| `fetch_paper`, source lookups, fallback, crash resume | Elif | #15, #16, #17, #18 |
+| `extract_references` | Dellwyn | #21 |
+| Deterministic match, existence verdict | Dellwyn | #22, #23 |
+| `get_full_text`, `judge_claim` | Dellwyn | #24 |
+| `build_report` | Dellwyn | #25 |
+| Workflow skeleton and data models | shared | #27 |
+
+The interface between the two halves is the **normalised source record** that the lookups return
+and the match check consumes (title, authors, year, DOI, arXiv ID, venue, source, raw record).
+Agree its fields in #27 before building either side.
