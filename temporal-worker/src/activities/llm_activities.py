@@ -146,10 +146,13 @@ IMPORTANT: Use exact search terms first. Do not assume what the topic is about. 
         response_format={"type": "json_object"}
     )
     
-    analysis = json.loads(response.choices[0].message.content)
-    
-    activity.logger.info(f"Analysis completed: {analysis.get('action', 'unknown')}")
-    return analysis
+    # Imported here, like the OpenAI client, to keep pydantic out of the workflow sandbox.
+    from src.activities.next_action_schema import parse_next_action
+
+    next_action = parse_next_action(response.choices[0].message.content)
+
+    activity.logger.info(f"Analysis completed: {next_action['action']}")
+    return next_action
 
 
 async def _generate_research_summary(research_context: Dict[str, Any]) -> Dict[str, Any]:

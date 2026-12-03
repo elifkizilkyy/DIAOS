@@ -1,12 +1,13 @@
 """
 Activities must raise errors instead of returning error dicts (issue #8),
+and the LLM's next action must have the expected shape (issue #9),
 so that Temporal sees the failure and applies the retry policy.
 """
 
-import json
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from pydantic import ValidationError
 from temporalio.exceptions import ApplicationError
 from temporalio.testing import ActivityEnvironment
 
@@ -50,8 +51,45 @@ async def test_malformed_llm_output_raises_instead_of_completing_the_research():
     research_context = {"query": "attention mechanisms", "iteration": 0}
 
     with patch("src.activities.llm_activities._get_openai_client", return_value=openai_client_returning(truncated_json_response)):
-        with pytest.raises(json.JSONDecodeError):
+        with pytest.raises(ValidationError):
             await ActivityEnvironment().run(llm_analyze, research_context, ["arxiv_search_papers"])
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+@pytest.mark.parametrize("wrongly_shaped_response", [
+    '{"action": "use_tool", "tool_name": "arxiv_search_papers"}',  # tool_args missing
+    '{"action": "use_tool", "tool_args": {"query": "attention"}}',  # tool_name missing
+    '{"action": "search_more", "reason": "not enough papers"}',  # unknown action
+    '{"reason": "no action given"}',  # action missing
+])
+async def test_wrongly_shaped_llm_output_raises_instead_of_skipping_the_iteration(wrongly_shaped_response):
+    research_context = {"query": "attention mechanisms", "iteration": 0}
+
+    with patch("src.activities.llm_activities._get_openai_client", return_value=openai_client_returning(wrongly_shaped_response)):
+        with pytest.raises(ValidationError):
+            await ActivityEnvironment().run(llm_analyze, research_context, ["arxiv_search_papers"])
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+@pytest.mark.parametrize("valid_response, expected_next_action", [
+    (
+        '{"action": "complete", "reason": "enough papers found"}',
+        {"action": "complete", "reason": "enough papers found"},
+    ),
+    (
+        '{"action": "use_tool", "tool_name": "arxiv_search_papers", "tool_args": {"query": "attention"}}',
+        {"action": "use_tool", "tool_name": "arxiv_search_papers", "tool_args": {"query": "attention"}, "reason": ""},
+    ),
+])
+async def test_valid_llm_output_is_returned_as_next_action(valid_response, expected_next_action):
+    research_context = {"query": "attention mechanisms", "iteration": 0}
+
+    with patch("src.activities.llm_activities._get_openai_client", return_value=openai_client_returning(valid_response)):
+        next_action = await ActivityEnvironment().run(llm_analyze, research_context, ["arxiv_search_papers"])
+
+    assert next_action == expected_next_action
 
 
 @pytest.mark.unit
