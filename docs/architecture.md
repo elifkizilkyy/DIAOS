@@ -113,40 +113,13 @@ within Temporal's history limits.
 
 ### Flow
 
-```mermaid
-flowchart TD
-    REQ["Client request<br/>list of papers (1..N)"] --> FAN
+The flow chart, with the owner of each step and the failure scenarios it must handle, is in
+**[citation-verifier-flow.md](citation-verifier-flow.md)**.
 
-    subgraph BATCH["VerificationBatchWorkflow"]
-        FAN["Start one child workflow per paper<br/>(bounded concurrency)"]
-        AGG["Collect per-paper reports and failures"]
-    end
-
-    FAN --> P1
-    R --> AGG
-    AGG --> OUT["Result to client"]
-
-    subgraph PAPER["PaperVerificationWorkflow (one per paper)"]
-        P1["fetch_paper<br/>open access, or hand-downloaded test-set file<br/>validate the PDF"] --> P2["Step 1: extract_references<br/>references + citing sentences"]
-        P2 --> LOOP{{"For each reference"}}
-
-        subgraph EX["Step 2a: Does the cited paper exist?"]
-            L["lookup_arxiv · lookup_openalex<br/>lookup_crossref · lookup_dblp<br/>(shared cache + per-source rate limit)"] --> M["Deterministic match<br/>DOI / arXiv ID, else title + authors + year"]
-            M --> V{"Existence verdict"}
-        end
-
-        subgraph CS["Step 2b: Does the cited paper support the sentence?"]
-            T["get_full_text<br/>open access or local file, else abstract only"] --> J["judge_claim (LLM)<br/>schema-validated, passage as evidence"]
-            J --> CV{"supported / not_supported / cannot_tell"}
-        end
-
-        LOOP --> L
-        V -- verified --> T
-        V -- "metadata_mismatch / not_found / could_not_verify" --> SKIP["Claim support skipped"]
-        CV --> R["build_report (after all references)<br/>both verdicts + source record + passage"]
-        SKIP --> R
-    end
-```
+In short: `fetch_paper`, then step 1 (`extract_references`), then for each reference step 2a
+(the source lookups, the deterministic match and the existence verdict), then step 2b, which runs
+only if the reference is `verified` (`get_full_text`, `judge_claim`). `build_report` runs after
+all references.
 
 ### Rules the flow enforces
 
