@@ -41,64 +41,56 @@ async def find_similar_papers(args: Dict[str, Any]) -> Dict[str, Any]:
         # Use sample corpus if none provided
         search_corpus = _get_sample_corpus()
     
-    try:
-        # Preprocess texts
-        reference_text = _preprocess_text(reference_paper)
-        corpus_texts = [_preprocess_text(paper.get("text", "")) for paper in search_corpus]
-        
-        # Create combined corpus for vectorization
-        all_texts = [reference_text] + corpus_texts
-        
-        # Vectorize using TF-IDF
-        vectorizer = TfidfVectorizer(
-            max_features=5000,
-            stop_words='english',
-            ngram_range=(1, 2),
-            min_df=1,
-            max_df=0.95
-        )
-        
-        tfidf_matrix = vectorizer.fit_transform(all_texts)
-        
-        # Calculate similarities
-        reference_vector = tfidf_matrix[0:1]
-        corpus_vectors = tfidf_matrix[1:]
-        
-        similarities = cosine_similarity(reference_vector, corpus_vectors).flatten()
-        
-        # Create results with similarity scores
-        similar_papers = []
-        for idx, similarity_score in enumerate(similarities):
-            if similarity_score >= similarity_threshold:
-                paper = search_corpus[idx].copy()
-                paper["similarity_score"] = float(similarity_score)
-                paper["similarity_rank"] = len(similar_papers) + 1
-                similar_papers.append(paper)
-        
-        # Sort by similarity score
-        similar_papers.sort(key=lambda x: x["similarity_score"], reverse=True)
-        
-        # Limit results
-        similar_papers = similar_papers[:max_results]
-        
-        return {
-            "success": True,
-            "similar_papers": similar_papers,
-            "search_metadata": {
-                "reference_text_length": len(reference_text),
-                "corpus_size": len(search_corpus),
-                "similarity_threshold": similarity_threshold,
-                "max_results": max_results,
-                "results_found": len(similar_papers)
-            }
+    # Preprocess texts
+    reference_text = _preprocess_text(reference_paper)
+    corpus_texts = [_preprocess_text(paper.get("text", "")) for paper in search_corpus]
+    
+    # Create combined corpus for vectorization
+    all_texts = [reference_text] + corpus_texts
+    
+    # Vectorize using TF-IDF
+    vectorizer = TfidfVectorizer(
+        max_features=5000,
+        stop_words='english',
+        ngram_range=(1, 2),
+        min_df=1,
+        max_df=0.95
+    )
+    
+    tfidf_matrix = vectorizer.fit_transform(all_texts)
+    
+    # Calculate similarities
+    reference_vector = tfidf_matrix[0:1]
+    corpus_vectors = tfidf_matrix[1:]
+    
+    similarities = cosine_similarity(reference_vector, corpus_vectors).flatten()
+    
+    # Create results with similarity scores
+    similar_papers = []
+    for idx, similarity_score in enumerate(similarities):
+        if similarity_score >= similarity_threshold:
+            paper = search_corpus[idx].copy()
+            paper["similarity_score"] = float(similarity_score)
+            paper["similarity_rank"] = len(similar_papers) + 1
+            similar_papers.append(paper)
+    
+    # Sort by similarity score
+    similar_papers.sort(key=lambda x: x["similarity_score"], reverse=True)
+    
+    # Limit results
+    similar_papers = similar_papers[:max_results]
+    
+    return {
+        "success": True,
+        "similar_papers": similar_papers,
+        "search_metadata": {
+            "reference_text_length": len(reference_text),
+            "corpus_size": len(search_corpus),
+            "similarity_threshold": similarity_threshold,
+            "max_results": max_results,
+            "results_found": len(similar_papers)
         }
-        
-    except Exception as e:
-        return {
-            "success": False,
-            "error": f"Similarity search failed: {str(e)}",
-            "similar_papers": []
-        }
+    }
 
 
 async def calculate_paper_similarity(args: Dict[str, Any]) -> Dict[str, Any]:
@@ -126,42 +118,34 @@ async def calculate_paper_similarity(args: Dict[str, Any]) -> Dict[str, Any]:
             "similarity": {}
         }
     
-    try:
-        # Preprocess texts
-        text1 = _preprocess_text(paper1_text)
-        text2 = _preprocess_text(paper2_text)
-        
-        # Calculate similarity based on method
-        if method == "tfidf_cosine":
-            similarity_data = _calculate_tfidf_similarity(text1, text2)
-        elif method == "jaccard":
-            similarity_data = _calculate_jaccard_similarity(text1, text2)
-        elif method == "word_overlap":
-            similarity_data = _calculate_word_overlap(text1, text2)
-        else:
-            # Default to TF-IDF cosine
-            similarity_data = _calculate_tfidf_similarity(text1, text2)
-        
-        # Add metadata
-        similarity_data["comparison_metadata"] = {
-            "paper1_length": len(text1),
-            "paper2_length": len(text2),
-            "method": method,
-            "paper1_words": len(text1.split()),
-            "paper2_words": len(text2.split())
-        }
-        
-        return {
-            "success": True,
-            "similarity": similarity_data
-        }
-        
-    except Exception as e:
-        return {
-            "success": False,
-            "error": f"Similarity calculation failed: {str(e)}",
-            "similarity": {}
-        }
+    # Preprocess texts
+    text1 = _preprocess_text(paper1_text)
+    text2 = _preprocess_text(paper2_text)
+    
+    # Calculate similarity based on method
+    if method == "tfidf_cosine":
+        similarity_data = _calculate_tfidf_similarity(text1, text2)
+    elif method == "jaccard":
+        similarity_data = _calculate_jaccard_similarity(text1, text2)
+    elif method == "word_overlap":
+        similarity_data = _calculate_word_overlap(text1, text2)
+    else:
+        # Default to TF-IDF cosine
+        similarity_data = _calculate_tfidf_similarity(text1, text2)
+    
+    # Add metadata
+    similarity_data["comparison_metadata"] = {
+        "paper1_length": len(text1),
+        "paper2_length": len(text2),
+        "method": method,
+        "paper1_words": len(text1.split()),
+        "paper2_words": len(text2.split())
+    }
+    
+    return {
+        "success": True,
+        "similarity": similarity_data
+    }
 
 
 def _preprocess_text(text: str) -> str:

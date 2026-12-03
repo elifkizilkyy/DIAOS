@@ -45,39 +45,26 @@ Respond with a JSON object containing the research plan."""
 
 Create a detailed research plan for this query. Focus on academic paper discovery and analysis."""
 
-    try:
-        openai_client = _get_openai_client()
-        response = await openai_client.chat.completions.create(
-            model="gpt-4.1-mini",
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt}
-            ],
-            temperature=0.1,
-            max_tokens=1500,
-            response_format={"type": "json_object"}
-        )
-        
-        plan = json.loads(response.choices[0].message.content)
-        
-        activity.logger.info("Research plan generated successfully")
-        return {
-            "success": True,
-            "plan": plan,
-            "query": research_query
-        }
-        
-    except Exception as e:
-        activity.logger.error(f"Failed to generate research plan: {str(e)}")
-        return {
-            "success": False,
-            "error": str(e),
-            "fallback_plan": {
-                "key_concepts": [research_query],
-                "search_terms": [research_query],
-                "strategy": "basic_search"
-            }
-        }
+    openai_client = _get_openai_client()
+    response = await openai_client.chat.completions.create(
+        model="gpt-4.1-mini",
+        messages=[
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt}
+        ],
+        temperature=0.1,
+        max_tokens=1500,
+        response_format={"type": "json_object"}
+    )
+    
+    plan = json.loads(response.choices[0].message.content)
+    
+    activity.logger.info("Research plan generated successfully")
+    return {
+        "success": True,
+        "plan": plan,
+        "query": research_query
+    }
 
 
 @activity.defn
@@ -147,31 +134,22 @@ Other tool examples:
 
 IMPORTANT: Use exact search terms first. Do not assume what the topic is about. Ensure all required arguments are provided."""
 
-    try:
-        openai_client = _get_openai_client()
-        response = await openai_client.chat.completions.create(
-            model="gpt-4.1-mini",
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt}
-            ],
-            temperature=0.1,
-            max_tokens=800,
-            response_format={"type": "json_object"}
-        )
-        
-        analysis = json.loads(response.choices[0].message.content)
-        
-        activity.logger.info(f"Analysis completed: {analysis.get('action', 'unknown')}")
-        return analysis
-        
-    except Exception as e:
-        activity.logger.error(f"Analysis failed: {str(e)}")
-        return {
-            "action": "complete",
-            "reason": f"Analysis failed: {str(e)}",
-            "error": True
-        }
+    openai_client = _get_openai_client()
+    response = await openai_client.chat.completions.create(
+        model="gpt-4.1-mini",
+        messages=[
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt}
+        ],
+        temperature=0.1,
+        max_tokens=800,
+        response_format={"type": "json_object"}
+    )
+    
+    analysis = json.loads(response.choices[0].message.content)
+    
+    activity.logger.info(f"Analysis completed: {analysis.get('action', 'unknown')}")
+    return analysis
 
 
 async def _generate_research_summary(research_context: Dict[str, Any]) -> Dict[str, Any]:
@@ -194,37 +172,28 @@ Provide a well-structured, academic-style summary."""
 
 Generate a comprehensive research summary based on all the work conducted."""
 
-    try:
-        openai_client = _get_openai_client()
-        response = await openai_client.chat.completions.create(
-            model="gpt-4.1-mini",
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt}
-            ],
-            temperature=0.2,
-            max_tokens=2000
-        )
-        
-        summary = response.choices[0].message.content
-        
-        return {
-            "success": True,
-            "summary": summary,
-            "research_stats": {
-                "papers_analyzed": len(research_context.get("tool_results", [])),
-                "iterations_completed": research_context.get("iteration", 0),
-                "tools_used": len(set(
-                    result.get("tool", "") 
-                    for result in research_context.get("tool_results", [])
-                ))
-            }
+    openai_client = _get_openai_client()
+    response = await openai_client.chat.completions.create(
+        model="gpt-4.1-mini",
+        messages=[
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt}
+        ],
+        temperature=0.2,
+        max_tokens=2000
+    )
+    
+    summary = response.choices[0].message.content
+    
+    return {
+        "success": True,
+        "summary": summary,
+        "research_stats": {
+            "papers_analyzed": len(research_context.get("tool_results", [])),
+            "iterations_completed": research_context.get("iteration", 0),
+            "tools_used": len(set(
+                result.get("tool", "") 
+                for result in research_context.get("tool_results", [])
+            ))
         }
-        
-    except Exception as e:
-        activity.logger.error(f"Summary generation failed: {str(e)}")
-        return {
-            "success": False,
-            "error": str(e),
-            "fallback_summary": "Research summary could not be generated due to technical issues."
-        }
+    }
