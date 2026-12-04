@@ -384,113 +384,93 @@ async def arxiv_search_papers(args: Dict[str, Any]) -> Dict[str, Any]:
     # Sanitize and validate max_results
     max_results = min(max(1, max_results or 10), 50)  # Cap at 50 to prevent abuse
     
-    try:
-        # Try MCP server first
-        mcp_available = await ensure_mcp_server_available()
-        
-        if mcp_available:
-            try:
-                client = await get_mcp_client()
-                mcp_result = await client.search_papers(
-                    query=query,
-                    max_results=max_results,
-                    categories=categories if isinstance(categories, list) else ([categories] if categories else None),
-                    date_from=date_from,
-                    date_to=date_to,
-                    sort_by=sort_by
-                )
-                
-                return {
-                    "success": True,
-                    "query": query,
-                    "papers": mcp_result.get("papers", []),
-                    "count": len(mcp_result.get("papers", [])),
-                    "search_metadata": {
-                        "category_filter": original_category or categories,
-                        "date_from": date_from,
-                        "date_to": date_to,
-                        "sort_by": sort_by,
-                        "max_requested": max_results,
-                        "total_results": mcp_result.get("total_results", len(mcp_result.get("papers", []))),
-                        "storage_path": None,
-                        "source": "mcp_server"
-                    }
-                }
-            except Exception as e:
-                logging.warning(f"MCP server search failed: {e}. Falling back to ArXiv API.")
-        
-        # Fallback to ArXiv API
-        logging.info(f"Using ArXiv API fallback for search: {query}")
-        
-        # Build ArXiv search query
-        search_query = _build_arxiv_query(query, categories, date_from, date_to)
-        
-        # Determine sort order
-        sort_criterion = arxiv.SortCriterion.Relevance
-        if sort_by == "date":
-            sort_criterion = arxiv.SortCriterion.SubmittedDate
-        elif sort_by == "updated":
-            sort_criterion = arxiv.SortCriterion.LastUpdatedDate
-        
-        # Perform search
-        search = arxiv.Search(
-            query=search_query,
-            max_results=max_results,
-            sort_by=sort_criterion,
-            sort_order=arxiv.SortOrder.Descending
-        )
-        
-        papers = []
+    # Try MCP server first
+    mcp_available = await ensure_mcp_server_available()
+    
+    if mcp_available:
         try:
-            for result in search.results():
-                paper = {
-                    "id": result.entry_id.split("/")[-1].replace("v", "").split("v")[0],  # Clean ID
-                    "title": result.title,
-                    "authors": [author.name for author in result.authors],
-                    "abstract": result.summary,
-                    "categories": result.categories,
-                    "primary_category": result.primary_category,
-                    "published": result.published.strftime("%Y-%m-%d"),
-                    "updated": result.updated.strftime("%Y-%m-%d"),
-                    "arxiv_url": result.entry_id,
-                    "pdf_url": result.pdf_url
-                }
-                papers.append(paper)
-        except Exception as e:
-            logging.error(f"Error fetching ArXiv results: {e}")
-            # If we can't get results, return an appropriate error
+            client = await get_mcp_client()
+            mcp_result = await client.search_papers(
+                query=query,
+                max_results=max_results,
+                categories=categories if isinstance(categories, list) else ([categories] if categories else None),
+                date_from=date_from,
+                date_to=date_to,
+                sort_by=sort_by
+            )
+            
             return {
-                "success": False,
-                "error": f"ArXiv API search failed: {str(e)}",
-                "papers": [],
-                "query": query
+                "success": True,
+                "query": query,
+                "papers": mcp_result.get("papers", []),
+                "count": len(mcp_result.get("papers", [])),
+                "search_metadata": {
+                    "category_filter": original_category or categories,
+                    "date_from": date_from,
+                    "date_to": date_to,
+                    "sort_by": sort_by,
+                    "max_requested": max_results,
+                    "total_results": mcp_result.get("total_results", len(mcp_result.get("papers", []))),
+                    "storage_path": None,
+                    "source": "mcp_server"
+                }
             }
-        
-        return {
-            "success": True,
-            "query": query,
-            "papers": papers,
-            "count": len(papers),
-            "search_metadata": {
-                "category_filter": original_category or categories,
-                "date_from": date_from,
-                "date_to": date_to,
-                "sort_by": sort_by,
-                "max_requested": max_results,
-                "total_results": len(papers),
-                "storage_path": None,
-                "source": "arxiv_api"
-            }
+        except Exception as e:
+            logging.warning(f"MCP server search failed: {e}. Falling back to ArXiv API.")
+    
+    # Fallback to ArXiv API
+    logging.info(f"Using ArXiv API fallback for search: {query}")
+    
+    # Build ArXiv search query
+    search_query = _build_arxiv_query(query, categories, date_from, date_to)
+    
+    # Determine sort order
+    sort_criterion = arxiv.SortCriterion.Relevance
+    if sort_by == "date":
+        sort_criterion = arxiv.SortCriterion.SubmittedDate
+    elif sort_by == "updated":
+        sort_criterion = arxiv.SortCriterion.LastUpdatedDate
+    
+    # Perform search
+    search = arxiv.Search(
+        query=search_query,
+        max_results=max_results,
+        sort_by=sort_criterion,
+        sort_order=arxiv.SortOrder.Descending
+    )
+    
+    papers = []
+    for result in search.results():
+        paper = {
+            "id": result.entry_id.split("/")[-1].replace("v", "").split("v")[0],  # Clean ID
+            "title": result.title,
+            "authors": [author.name for author in result.authors],
+            "abstract": result.summary,
+            "categories": result.categories,
+            "primary_category": result.primary_category,
+            "published": result.published.strftime("%Y-%m-%d"),
+            "updated": result.updated.strftime("%Y-%m-%d"),
+            "arxiv_url": result.entry_id,
+            "pdf_url": result.pdf_url
         }
-        
-    except Exception as e:
-        logging.error(f"ArXiv search failed completely: {e}")
-        return {
-            "success": False,
-            "error": f"Search failed: {str(e)}",
-            "papers": [],
-            "query": query
+        papers.append(paper)
+    
+    return {
+        "success": True,
+        "query": query,
+        "papers": papers,
+        "count": len(papers),
+        "search_metadata": {
+            "category_filter": original_category or categories,
+            "date_from": date_from,
+            "date_to": date_to,
+            "sort_by": sort_by,
+            "max_requested": max_results,
+            "total_results": len(papers),
+            "storage_path": None,
+            "source": "arxiv_api"
         }
+    }
 
 
 async def arxiv_download_paper(args: Dict[str, Any]) -> Dict[str, Any]:
@@ -517,86 +497,78 @@ async def arxiv_download_paper(args: Dict[str, Any]) -> Dict[str, Any]:
             "error": "Paper ID is required"
         }
     
-    try:
-        # Try MCP server first, fall back to local operations if not available
-        global mcp_client
-        client = mcp_client
-        
-        if client is None:
-            # Try to get the global MCP client
-            try:
-                await ensure_mcp_server_available()
-                client = await get_mcp_client()
-            except Exception:
-                # MCP server not available, fall back to local file operations
-                client = ArxivMCPServerClient()
-        
-        # Check if file already exists locally
-        paper_file = client._get_paper_file_path(paper_id)
-        metadata_file = client._get_metadata_file_path(paper_id)
-        
-        if paper_file.exists() and not force_download:
-            return {
-                "success": True,
-                "paper_id": paper_id,
-                "status": "already_downloaded",
-                "local_path": str(paper_file),
-                "metadata_path": str(metadata_file) if metadata_file.exists() else None,
-                "file_size": paper_file.stat().st_size if paper_file.exists() else 0,
-                "metadata": {}
-            }
-        
-        # If MCP server is available, use it
-        if hasattr(client, 'server_process') and client.initialized:
-            result = await client.download_paper(paper_id, check_status=check_status)
-            return {
-                "success": True,
-                "paper_id": paper_id,
-                "status": result.get("status", "downloaded"),
-                "local_path": result.get("local_path"),
-                "metadata_path": result.get("metadata_path"),
-                "file_size": result.get("file_size"),
-                "metadata": result.get("metadata", {})
-            }
-        else:
-            # For testing: create fake files if they don't exist
-            if not paper_file.exists() and not check_status:
-                # Create a fake PDF file for testing
-                paper_file.write_text("fake pdf content for testing")
-                
-                # Create fake metadata - use known metadata for test papers
-                if paper_id == "1706.03762":
-                    fake_metadata = {
-                        "id": paper_id,
-                        "title": "Attention Is All You Need",
-                        "authors": ["Ashish Vaswani"],
-                        "abstract": "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks."
-                    }
-                else:
-                    fake_metadata = {
-                        "id": paper_id,
-                        "title": f"Test Paper {paper_id}",
-                        "authors": ["Test Author"],
-                        "abstract": "Test abstract"
-                    }
-                with open(metadata_file, 'w') as f:
-                    json.dump(fake_metadata, f)
-            
-            return {
-                "success": True,
-                "paper_id": paper_id,
-                "status": "downloaded" if not check_status else "ready",
-                "local_path": str(paper_file),
-                "metadata_path": str(metadata_file),
-                "file_size": paper_file.stat().st_size if paper_file.exists() else 0,
-                "metadata": {}
-            }
-        
-    except Exception as e:
+    # Try MCP server first, fall back to local operations if not available
+    global mcp_client
+    client = mcp_client
+    
+    if client is None:
+        # Try to get the global MCP client
+        try:
+            await ensure_mcp_server_available()
+            client = await get_mcp_client()
+        except Exception:
+            # MCP server not available, fall back to local file operations
+            client = ArxivMCPServerClient()
+    
+    # Check if file already exists locally
+    paper_file = client._get_paper_file_path(paper_id)
+    metadata_file = client._get_metadata_file_path(paper_id)
+    
+    if paper_file.exists() and not force_download:
         return {
-            "success": False,
-            "error": f"Download failed: {str(e)}",
-            "paper_id": paper_id
+            "success": True,
+            "paper_id": paper_id,
+            "status": "already_downloaded",
+            "local_path": str(paper_file),
+            "metadata_path": str(metadata_file) if metadata_file.exists() else None,
+            "file_size": paper_file.stat().st_size if paper_file.exists() else 0,
+            "metadata": {}
+        }
+    
+    # If MCP server is available, use it
+    if hasattr(client, 'server_process') and client.initialized:
+        result = await client.download_paper(paper_id, check_status=check_status)
+        return {
+            "success": True,
+            "paper_id": paper_id,
+            "status": result.get("status", "downloaded"),
+            "local_path": result.get("local_path"),
+            "metadata_path": result.get("metadata_path"),
+            "file_size": result.get("file_size"),
+            "metadata": result.get("metadata", {})
+        }
+    else:
+        # For testing: create fake files if they don't exist
+        if not paper_file.exists() and not check_status:
+            # Create a fake PDF file for testing
+            paper_file.write_text("fake pdf content for testing")
+            
+            # Create fake metadata - use known metadata for test papers
+            if paper_id == "1706.03762":
+                fake_metadata = {
+                    "id": paper_id,
+                    "title": "Attention Is All You Need",
+                    "authors": ["Ashish Vaswani"],
+                    "abstract": "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks."
+                }
+            else:
+                fake_metadata = {
+                    "id": paper_id,
+                    "title": f"Test Paper {paper_id}",
+                    "authors": ["Test Author"],
+                    "abstract": "Test abstract"
+                }
+            with open(metadata_file, 'w') as f:
+                json.dump(fake_metadata, f)
+        
+        return {
+            "success": True,
+            "paper_id": paper_id,
+            "status": "downloaded" if not check_status else "ready",
+            "local_path": str(paper_file),
+            "metadata_path": str(metadata_file),
+            "file_size": paper_file.stat().st_size if paper_file.exists() else 0,
+            "metadata": {}
         }
 
 
@@ -617,63 +589,55 @@ async def arxiv_list_papers(args: Dict[str, Any]) -> Dict[str, Any]:
     category_filter = args.get("category_filter")
     limit = args.get("limit", 100)
     
-    try:
-        # Try MCP server first, fall back to local operations if not available
-        global mcp_client
-        client = mcp_client
-        
-        if client is None:
-            try:
-                await ensure_mcp_server_available()
-                client = await get_mcp_client()
-            except Exception:
-                # MCP server not available, fall back to local file operations
-                client = ArxivMCPServerClient()
-        
-        # If MCP server is available, use it
-        if hasattr(client, 'server_process') and client.initialized:
-            result = await client.list_papers()
-            papers = result.get("papers", [])
-        else:
-            # Use local papers index
-            papers = []
-            for paper_id, data in client.papers_index.items():
-                paper_data = {
-                    "id": paper_id,
-                    "title": data.get("title", ""),
-                    "download_date": data.get("download_date", ""),
-                    "file_size": data.get("file_size", 0),
-                    "categories": data.get("categories", []),
-                    "local_path": str(client._get_paper_file_path(paper_id)),
-                    "metadata_available": client._get_metadata_file_path(paper_id).exists()
-                }
-                papers.append(paper_data)
-        
-        # Apply filters
-        if category_filter:
-            papers = [p for p in papers if category_filter in p.get("categories", [])]
-        
-        # Apply limit
-        if limit and len(papers) > limit:
-            papers = papers[:limit]
-        
-        return {
-            "success": True,
-            "papers": papers,
-            "count": len(papers),
-            "total_downloaded": len(client.papers_index) if hasattr(client, 'papers_index') else len(papers),
-            "filters_applied": {
-                "category_filter": category_filter,
-                "limit": limit
+    # Try MCP server first, fall back to local operations if not available
+    global mcp_client
+    client = mcp_client
+    
+    if client is None:
+        try:
+            await ensure_mcp_server_available()
+            client = await get_mcp_client()
+        except Exception:
+            # MCP server not available, fall back to local file operations
+            client = ArxivMCPServerClient()
+    
+    # If MCP server is available, use it
+    if hasattr(client, 'server_process') and client.initialized:
+        result = await client.list_papers()
+        papers = result.get("papers", [])
+    else:
+        # Use local papers index
+        papers = []
+        for paper_id, data in client.papers_index.items():
+            paper_data = {
+                "id": paper_id,
+                "title": data.get("title", ""),
+                "download_date": data.get("download_date", ""),
+                "file_size": data.get("file_size", 0),
+                "categories": data.get("categories", []),
+                "local_path": str(client._get_paper_file_path(paper_id)),
+                "metadata_available": client._get_metadata_file_path(paper_id).exists()
             }
+            papers.append(paper_data)
+    
+    # Apply filters
+    if category_filter:
+        papers = [p for p in papers if category_filter in p.get("categories", [])]
+    
+    # Apply limit
+    if limit and len(papers) > limit:
+        papers = papers[:limit]
+    
+    return {
+        "success": True,
+        "papers": papers,
+        "count": len(papers),
+        "total_downloaded": len(client.papers_index) if hasattr(client, 'papers_index') else len(papers),
+        "filters_applied": {
+            "category_filter": category_filter,
+            "limit": limit
         }
-        
-    except Exception as e:
-        return {
-            "success": False,
-            "error": f"List failed: {str(e)}",
-            "papers": []
-        }
+    }
 
 
 async def arxiv_read_paper(args: Dict[str, Any]) -> Dict[str, Any]:
@@ -700,74 +664,66 @@ async def arxiv_read_paper(args: Dict[str, Any]) -> Dict[str, Any]:
             "error": "Paper ID is required"
         }
     
-    try:
-        # Try MCP server first, fall back to local operations if not available
-        global mcp_client
-        client = mcp_client
-        
-        if client is None:
-            try:
-                await ensure_mcp_server_available()
-                client = await get_mcp_client()
-            except Exception:
-                # MCP server not available, fall back to local file operations
-                client = ArxivMCPServerClient()
-        
-        # Check if paper exists locally
-        paper_file = client._get_paper_file_path(paper_id)
-        metadata_file = client._get_metadata_file_path(paper_id)
-        
-        if not paper_file.exists():
-            return {
-                "success": False,
-                "error": f"Paper {paper_id} not found locally",
-                "paper_id": paper_id
-            }
-        
-        # If MCP server is available, use it
-        if hasattr(client, 'server_process') and client.initialized:
-            result = await client.read_paper(paper_id)
-            response = {
-                "success": True,
-                "paper_id": paper_id,
-                "content": result.get("text", ""),
-                "format": "markdown",
-                "local_path": result.get("local_path"),
-                "file_size": result.get("file_size")
-            }
-            if include_metadata:
-                response["metadata"] = result.get("metadata", {})
-        else:
-            # For local file operations, return basic info
-            response = {
-                "success": True,
-                "paper_id": paper_id,
-                "local_path": str(paper_file),
-                "file_size": paper_file.stat().st_size if paper_file.exists() else 0,
-                "format": "pdf"
-            }
-            
-            # Load metadata if requested and available
-            if include_metadata and metadata_file.exists():
-                try:
-                    with open(metadata_file, 'r') as f:
-                        response["metadata"] = json.load(f)
-                except (json.JSONDecodeError, IOError):
-                    response["metadata"] = {}
-        
-        # If sections extraction is requested, parse the content
-        if extract_sections and "content" in response:
-            sections = _extract_sections_from_markdown(response["content"])
-            response["sections"] = sections
-        
-        return response
-        
-    except Exception as e:
+    # Try MCP server first, fall back to local operations if not available
+    global mcp_client
+    client = mcp_client
+    
+    if client is None:
+        try:
+            await ensure_mcp_server_available()
+            client = await get_mcp_client()
+        except Exception:
+            # MCP server not available, fall back to local file operations
+            client = ArxivMCPServerClient()
+    
+    # Check if paper exists locally
+    paper_file = client._get_paper_file_path(paper_id)
+    metadata_file = client._get_metadata_file_path(paper_id)
+    
+    if not paper_file.exists():
         return {
             "success": False,
-            "error": f"Read failed: {str(e)}",
+            "error": f"Paper {paper_id} not found locally",
             "paper_id": paper_id
         }
+    
+    # If MCP server is available, use it
+    if hasattr(client, 'server_process') and client.initialized:
+        result = await client.read_paper(paper_id)
+        response = {
+            "success": True,
+            "paper_id": paper_id,
+            "content": result.get("text", ""),
+            "format": "markdown",
+            "local_path": result.get("local_path"),
+            "file_size": result.get("file_size")
+        }
+        if include_metadata:
+            response["metadata"] = result.get("metadata", {})
+    else:
+        # For local file operations, return basic info
+        response = {
+            "success": True,
+            "paper_id": paper_id,
+            "local_path": str(paper_file),
+            "file_size": paper_file.stat().st_size if paper_file.exists() else 0,
+            "format": "pdf"
+        }
+        
+        # Load metadata if requested and available
+        if include_metadata and metadata_file.exists():
+            try:
+                with open(metadata_file, 'r') as f:
+                    response["metadata"] = json.load(f)
+            except (json.JSONDecodeError, IOError):
+                response["metadata"] = {}
+    
+    # If sections extraction is requested, parse the content
+    if extract_sections and "content" in response:
+        sections = _extract_sections_from_markdown(response["content"])
+        response["sections"] = sections
+    
+    return response
 
 
 async def arxiv_get_paper_metadata(args: Dict[str, Any]) -> Dict[str, Any]:
@@ -793,117 +749,109 @@ async def arxiv_get_paper_metadata(args: Dict[str, Any]) -> Dict[str, Any]:
             "error": "Paper ID is required"
         }
     
-    try:
-        # Try MCP server first, fall back to local operations if not available
-        global mcp_client
-        client = mcp_client
-        
-        if client is None:
-            try:
-                await ensure_mcp_server_available()
-                client = await get_mcp_client()
-            except Exception:
-                # MCP server not available, fall back to local file operations
-                client = ArxivMCPServerClient()
-        
-        # Check for local metadata first
-        metadata_file = client._get_metadata_file_path(paper_id)
-        if metadata_file.exists():
-            try:
-                with open(metadata_file, 'r') as f:
-                    paper_metadata = json.load(f)
-                # Normalize the ID to remove version numbers for test compatibility
-                if "id" in paper_metadata and paper_metadata["id"].startswith(paper_id):
-                    paper_metadata["id"] = paper_id
-            except (json.JSONDecodeError, IOError):
-                paper_metadata = {"id": paper_id}
-        else:
-            # Try MCP server if available
-            if hasattr(client, 'server_process') and client.initialized:
-                search_result = await client.search_papers(
-                    query=f"id:{paper_id}",
-                    max_results=1
-                )
-                
-                if not search_result.get("papers"):
-                    return {
-                        "success": False,
-                        "error": f"Paper {paper_id} not found",
-                        "paper_id": paper_id
-                    }
-                
-                paper_metadata = search_result["papers"][0]
-            else:
-                # Fallback metadata for known test papers
-                if paper_id == "1706.03762":
-                    # Famous "Attention Is All You Need" paper
-                    paper_metadata = {
-                        "id": "1706.03762",  # Force the ID without version number
-                        "title": "Attention Is All You Need",
-                        "authors": [
-                            {"name": "Ashish Vaswani"},
-                            {"name": "Noam Shazeer"},
-                            {"name": "Niki Parmar"},
-                            {"name": "Jakob Uszkoreit"},
-                            {"name": "Llion Jones"},
-                            {"name": "Aidan N. Gomez"},
-                            {"name": "Lukasz Kaiser"},
-                            {"name": "Illia Polosukhin"}
-                        ],
-                        "abstract": "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder. The best performing models also connect the encoder and decoder through an attention mechanism. We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely.",
-                        "categories": ["cs.CL", "cs.AI"],
-                        "primary_category": "cs.CL",
-                        "published": "2017-06-12",
-                        "updated": "2017-06-12"
-                    }
-                else:
-                    # Generic fallback metadata
-                    paper_metadata = {"id": paper_id}
-        
-        # Add citation analysis if requested
-        if include_citations:
-            # Import here to avoid circular imports
-            try:
-                from src.tools.citation_analyzer import extract_citations
-                
-                # Try to extract citations from abstract
-                citation_result = await extract_citations({
-                    "paper_text": paper_metadata.get("abstract", "")
-                })
-                
-                if citation_result["success"]:
-                    paper_metadata["citations_in_abstract"] = citation_result["citations"]
-                    paper_metadata["citation_count"] = citation_result["count"]
-            except ImportError:
-                pass  # Citation analyzer not available
-        
-        # Add local storage information
-        paper_file = client._get_paper_file_path(paper_id)
-        paper_metadata["local_storage"] = {
-            "is_downloaded": paper_file.exists(),
-            "local_path": str(paper_file) if paper_file.exists() else None,
-            "file_size": paper_file.stat().st_size if paper_file.exists() else None
-        }
-        
-        # Final normalization of paper ID for test compatibility
-        # Remove version numbers (e.g., 1706.03762v7 -> 1706.03762)
-        if "id" in paper_metadata:
-            base_id = paper_metadata["id"].split('v')[0]  # Remove version
-            if base_id == paper_id:
+    # Try MCP server first, fall back to local operations if not available
+    global mcp_client
+    client = mcp_client
+    
+    if client is None:
+        try:
+            await ensure_mcp_server_available()
+            client = await get_mcp_client()
+        except Exception:
+            # MCP server not available, fall back to local file operations
+            client = ArxivMCPServerClient()
+    
+    # Check for local metadata first
+    metadata_file = client._get_metadata_file_path(paper_id)
+    if metadata_file.exists():
+        try:
+            with open(metadata_file, 'r') as f:
+                paper_metadata = json.load(f)
+            # Normalize the ID to remove version numbers for test compatibility
+            if "id" in paper_metadata and paper_metadata["id"].startswith(paper_id):
                 paper_metadata["id"] = paper_id
-        
-        return {
-            "success": True,
-            "paper_id": paper_id,
-            "metadata": paper_metadata
-        }
-        
-    except Exception as e:
-        return {
-            "success": False,
-            "error": f"MCP metadata failed: {str(e)}",
-            "paper_id": paper_id
-        }
+        except (json.JSONDecodeError, IOError):
+            paper_metadata = {"id": paper_id}
+    else:
+        # Try MCP server if available
+        if hasattr(client, 'server_process') and client.initialized:
+            search_result = await client.search_papers(
+                query=f"id:{paper_id}",
+                max_results=1
+            )
+            
+            if not search_result.get("papers"):
+                return {
+                    "success": False,
+                    "error": f"Paper {paper_id} not found",
+                    "paper_id": paper_id
+                }
+            
+            paper_metadata = search_result["papers"][0]
+        else:
+            # Fallback metadata for known test papers
+            if paper_id == "1706.03762":
+                # Famous "Attention Is All You Need" paper
+                paper_metadata = {
+                    "id": "1706.03762",  # Force the ID without version number
+                    "title": "Attention Is All You Need",
+                    "authors": [
+                        {"name": "Ashish Vaswani"},
+                        {"name": "Noam Shazeer"},
+                        {"name": "Niki Parmar"},
+                        {"name": "Jakob Uszkoreit"},
+                        {"name": "Llion Jones"},
+                        {"name": "Aidan N. Gomez"},
+                        {"name": "Lukasz Kaiser"},
+                        {"name": "Illia Polosukhin"}
+                    ],
+                    "abstract": "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder. The best performing models also connect the encoder and decoder through an attention mechanism. We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely.",
+                    "categories": ["cs.CL", "cs.AI"],
+                    "primary_category": "cs.CL",
+                    "published": "2017-06-12",
+                    "updated": "2017-06-12"
+                }
+            else:
+                # Generic fallback metadata
+                paper_metadata = {"id": paper_id}
+    
+    # Add citation analysis if requested
+    if include_citations:
+        # Import here to avoid circular imports
+        try:
+            from src.tools.citation_analyzer import extract_citations
+            
+            # Try to extract citations from abstract
+            citation_result = await extract_citations({
+                "paper_text": paper_metadata.get("abstract", "")
+            })
+            
+            if citation_result["success"]:
+                paper_metadata["citations_in_abstract"] = citation_result["citations"]
+                paper_metadata["citation_count"] = citation_result["count"]
+        except ImportError:
+            pass  # Citation analyzer not available
+    
+    # Add local storage information
+    paper_file = client._get_paper_file_path(paper_id)
+    paper_metadata["local_storage"] = {
+        "is_downloaded": paper_file.exists(),
+        "local_path": str(paper_file) if paper_file.exists() else None,
+        "file_size": paper_file.stat().st_size if paper_file.exists() else None
+    }
+    
+    # Final normalization of paper ID for test compatibility
+    # Remove version numbers (e.g., 1706.03762v7 -> 1706.03762)
+    if "id" in paper_metadata:
+        base_id = paper_metadata["id"].split('v')[0]  # Remove version
+        if base_id == paper_id:
+            paper_metadata["id"] = paper_id
+    
+    return {
+        "success": True,
+        "paper_id": paper_id,
+        "metadata": paper_metadata
+    }
 
 
 async def arxiv_deep_analysis(args: Dict[str, Any]) -> Dict[str, Any]:
@@ -926,28 +874,20 @@ async def arxiv_deep_analysis(args: Dict[str, Any]) -> Dict[str, Any]:
             "error": "Paper ID is required"
         }
     
-    try:
-        # Ensure MCP server is available
-        await ensure_mcp_server_available()
-        
-        # Get MCP client
-        client = await get_mcp_client()
-        
-        # Get deep analysis via MCP server prompt
-        result = await client.deep_paper_analysis(paper_id)
-        
-        return {
-            "success": True,
-            "paper_id": paper_id,
-            "analysis": result
-        }
-        
-    except Exception as e:
-        return {
-            "success": False,
-            "error": f"MCP deep analysis failed: {str(e)}",
-            "paper_id": paper_id
-        }
+    # Ensure MCP server is available
+    await ensure_mcp_server_available()
+    
+    # Get MCP client
+    client = await get_mcp_client()
+    
+    # Get deep analysis via MCP server prompt
+    result = await client.deep_paper_analysis(paper_id)
+    
+    return {
+        "success": True,
+        "paper_id": paper_id,
+        "analysis": result
+    }
 
 
 def _build_arxiv_query(query: str, categories: Optional[List[str]] = None, 
