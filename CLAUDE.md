@@ -1,6 +1,6 @@
 # DIAOS: Durable Industrial Agent Orchestration System
 
-RWTH lab "Building LLM Applications" (SS26), advisor Jin Er. Team: Elif and Dellwyn.
+RWTH lab "Building Large Language Model Applications" (WS 26/27), Chair i5 / DBIS, advisor Jin Er. Team: Elif and Dellwyn.
 
 ## Tooling
 - Python: always use **uv** (`uv run ...`, `uv add ...`), from `temporal-worker/`.

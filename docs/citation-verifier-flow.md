@@ -3,7 +3,7 @@
 Planned flow of the citation verifier, with the owner of each part and the failure scenarios
 each step must handle. Purple: Elif, blue: Dellwyn, yellow: shared. Design rationale and rules
 are in [architecture.md](architecture.md#citation-verifier); scenario definitions are in
-[requirements.md](requirements.md#failure-scenarios).
+[requirements.md](requirements.md#35-failure-scenarios).
 
 ```mermaid
 flowchart TD
