@@ -48,3 +48,15 @@ Log failures in [docs/failure-log.md](docs/failure-log.md).
   `.github/ISSUE_TEMPLATE/task.yml`.
 - If a change alters the architecture or requirements, update the matching doc in `docs/` in the
   same PR.
+
+## Agent skills
+Matt Pocock's skills (`/grill-with-docs`, `/to-spec`, `/to-tickets`, `/tdd`, ...) are enabled for this
+repo as the `mattpocock-skills` plugin in `.claude/settings.json`.
+
+### Issue tracker
+
+GitHub issues on `elifkizilkyy/DIAOS`, using the Task form; no triage labels. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Glossary in `docs/requirements.md` §1.3, decisions in §6 and `docs/architecture.md` (no `GLOSSARY.md` or `docs/adr/`). See `docs/agents/domain.md`.
