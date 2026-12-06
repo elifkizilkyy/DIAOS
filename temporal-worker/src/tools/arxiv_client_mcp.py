@@ -19,6 +19,10 @@ try:
     from src.tools.citation_analyzer import extract_citations
 except ImportError:
     from citation_analyzer import extract_citations  # noqa: F401  (patched in tests)
+try:
+    from src.recording import uses_live_network
+except ImportError:
+    from recording import uses_live_network
 
 
 class ArxivMCPServerClient:
@@ -315,7 +319,11 @@ mcp_client: Optional[ArxivMCPServerClient] = None  # For test compatibility
 async def get_mcp_client() -> ArxivMCPServerClient:
     """Get or create the global MCP client instance."""
     global _mcp_client
-    
+
+    if not uses_live_network():
+        # The MCP server is a separate process; its calls cannot be recorded or replayed (#13).
+        raise RuntimeError("arxiv-mcp-server is not used in record or replay mode")
+
     if _mcp_client is None:
         _mcp_client = ArxivMCPServerClient()
         await _mcp_client.start_server()
@@ -326,6 +334,11 @@ async def get_mcp_client() -> ArxivMCPServerClient:
 async def ensure_mcp_server_available() -> bool:
     """Ensure the MCP server is available."""
     global _mcp_client
+
+    if not uses_live_network():
+        # The MCP server is a separate process; its calls cannot be recorded or replayed (#13).
+        # Returning False sends the arXiv tools to their direct API path.
+        return False
     
     try:
         if _mcp_client is None:
