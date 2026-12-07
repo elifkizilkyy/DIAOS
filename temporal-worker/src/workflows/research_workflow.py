@@ -72,31 +72,30 @@ class ResearchWorkflow:
                     retry_policy=RetryPolicy(maximum_attempts=2)
                 )
                 
-                if next_action.get("action") == "complete":
+                if next_action["action"] == "complete":
                     workflow.logger.info("Research completed by agent decision")
                     break
-                
-                # Validate and execute tool
-                if "tool_name" in next_action and "tool_args" in next_action:
-                    tool_validation = await workflow.execute_activity(
-                        validate_tool_usage,
+
+                # Otherwise the action is "use_tool"; llm_analyze guarantees tool_name and tool_args.
+                tool_validation = await workflow.execute_activity(
+                    validate_tool_usage,
+                    args=[next_action["tool_name"], next_action["tool_args"]],
+                    start_to_close_timeout=timedelta(seconds=30)
+                )
+
+                if tool_validation["valid"]:
+                    # Execute dynamic tool activity
+                    tool_result = await workflow.execute_activity(
+                        dynamic_tool_activity,
                         args=[next_action["tool_name"], next_action["tool_args"]],
-                        start_to_close_timeout=timedelta(seconds=30)
+                        start_to_close_timeout=timedelta(minutes=10),
+                        retry_policy=RetryPolicy(maximum_attempts=2)
                     )
-                    
-                    if tool_validation["valid"]:
-                        # Execute dynamic tool activity
-                        tool_result = await workflow.execute_activity(
-                            dynamic_tool_activity,
-                            args=[next_action["tool_name"], next_action["tool_args"]],
-                            start_to_close_timeout=timedelta(minutes=10),
-                            retry_policy=RetryPolicy(maximum_attempts=2)
-                        )
-                        
-                        # Update research context with results
-                        self._update_context_with_results(tool_result, next_action["tool_name"])
-                    else:
-                        workflow.logger.warning(f"Tool validation failed: {tool_validation['reason']}")
+
+                    # Update research context with results
+                    self._update_context_with_results(tool_result, next_action["tool_name"])
+                else:
+                    workflow.logger.warning(f"Tool validation failed: {tool_validation['reason']}")
                 
                 # Brief pause between iterations
                 await asyncio.sleep(1)
