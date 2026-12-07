@@ -106,7 +106,8 @@ class ResearchWorkflow:
             final_summary = await workflow.execute_activity(
                 llm_analyze,
                 args=[self.research_context, [], "summarize"],
-                start_to_close_timeout=timedelta(minutes=5)
+                start_to_close_timeout=timedelta(minutes=5),
+                retry_policy=RetryPolicy(maximum_attempts=3)
             )
             
             self.research_context["status"] = "completed"
