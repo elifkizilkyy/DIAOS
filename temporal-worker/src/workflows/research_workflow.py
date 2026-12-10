@@ -15,6 +15,10 @@ from src.activities.dynamic_tool_activity import dynamic_tool_activity
 from src.activities.llm_activities import llm_analyze, llm_plan_research
 from src.activities.tool_registry_activities import get_available_tools, validate_tool_usage
 
+# Temporal retries a failing activity forever by default (issue #11), so every activity call
+# uses this bound. Errors raised with non_retryable=True still fail on the first attempt.
+BOUNDED_RETRY_POLICY = RetryPolicy(maximum_attempts=3)
+
 
 @workflow.defn
 class ResearchWorkflow:
@@ -28,7 +32,12 @@ class ResearchWorkflow:
 
     @workflow.run
     async def run(self, research_query: str, user_id: str, document_id: str = None) -> Dict[str, Any]:
-        """Execute a complete research workflow."""
+        """
+        Execute a complete research workflow.
+
+        Errors are not caught here (issue #10): once an activity has used up its retries, the
+        error fails the workflow, so Temporal shows the run as FAILED instead of COMPLETED.
+        """
         
         workflow.logger.info(f"Starting research for query: {research_query}")
         
@@ -41,95 +50,85 @@ class ResearchWorkflow:
             "status": "initializing"
         }
         
-        try:
-            # Step 1: Plan research strategy using LLM
-            research_plan = await workflow.execute_activity(
-                llm_plan_research,
-                args=[research_query],
-                start_to_close_timeout=timedelta(minutes=5),
-                retry_policy=RetryPolicy(maximum_attempts=3)
+        # Step 1: Plan research strategy using LLM
+        research_plan = await workflow.execute_activity(
+            llm_plan_research,
+            args=[research_query],
+            start_to_close_timeout=timedelta(minutes=5),
+            retry_policy=BOUNDED_RETRY_POLICY
+        )
+        
+        self.research_context["plan"] = research_plan
+        self.research_context["status"] = "planning_complete"
+        
+        # Step 2: Execute research plan iteratively
+        for iteration in range(self.max_iterations):
+            self.research_context["iteration"] = iteration
+            self.research_context["status"] = f"iteration_{iteration}"
+            
+            # Get available tools
+            available_tools = await workflow.execute_activity(
+                get_available_tools,
+                start_to_close_timeout=timedelta(seconds=30),
+                retry_policy=BOUNDED_RETRY_POLICY
             )
             
-            self.research_context["plan"] = research_plan
-            self.research_context["status"] = "planning_complete"
-            
-            # Step 2: Execute research plan iteratively
-            for iteration in range(self.max_iterations):
-                self.research_context["iteration"] = iteration
-                self.research_context["status"] = f"iteration_{iteration}"
-                
-                # Get available tools
-                available_tools = await workflow.execute_activity(
-                    get_available_tools,
-                    start_to_close_timeout=timedelta(seconds=30)
-                )
-                
-                # Analyze current state and decide next action
-                next_action = await workflow.execute_activity(
-                    llm_analyze,
-                    args=[self.research_context, available_tools],
-                    start_to_close_timeout=timedelta(minutes=3),
-                    retry_policy=RetryPolicy(maximum_attempts=2)
-                )
-                
-                if next_action["action"] == "complete":
-                    workflow.logger.info("Research completed by agent decision")
-                    break
-
-                # Otherwise the action is "use_tool"; llm_analyze guarantees tool_name and tool_args.
-                tool_validation = await workflow.execute_activity(
-                    validate_tool_usage,
-                    args=[next_action["tool_name"], next_action["tool_args"]],
-                    start_to_close_timeout=timedelta(seconds=30)
-                )
-
-                if tool_validation["valid"]:
-                    # Execute dynamic tool activity
-                    tool_result = await workflow.execute_activity(
-                        dynamic_tool_activity,
-                        args=[next_action["tool_name"], next_action["tool_args"]],
-                        start_to_close_timeout=timedelta(minutes=10),
-                        retry_policy=RetryPolicy(maximum_attempts=2)
-                    )
-
-                    # Update research context with results
-                    self._update_context_with_results(tool_result, next_action["tool_name"])
-                else:
-                    workflow.logger.warning(f"Tool validation failed: {tool_validation['reason']}")
-                
-                # Brief pause between iterations
-                await asyncio.sleep(1)
-            
-            # Step 3: Generate final research summary
-            self.research_context["status"] = "summarizing"
-            final_summary = await workflow.execute_activity(
+            # Analyze current state and decide next action
+            next_action = await workflow.execute_activity(
                 llm_analyze,
-                args=[self.research_context, [], "summarize"],
-                start_to_close_timeout=timedelta(minutes=5),
-                retry_policy=RetryPolicy(maximum_attempts=3)
+                args=[self.research_context, available_tools],
+                start_to_close_timeout=timedelta(minutes=3),
+                retry_policy=BOUNDED_RETRY_POLICY
             )
             
-            self.research_context["status"] = "completed"
-            self.research_context["summary"] = final_summary
+            if next_action["action"] == "complete":
+                workflow.logger.info("Research completed by agent decision")
+                break
+
+            # Otherwise the action is "use_tool"; llm_analyze guarantees tool_name and tool_args.
+            tool_validation = await workflow.execute_activity(
+                validate_tool_usage,
+                args=[next_action["tool_name"], next_action["tool_args"]],
+                start_to_close_timeout=timedelta(seconds=30),
+                retry_policy=BOUNDED_RETRY_POLICY
+            )
+
+            if tool_validation["valid"]:
+                # Execute dynamic tool activity
+                tool_result = await workflow.execute_activity(
+                    dynamic_tool_activity,
+                    args=[next_action["tool_name"], next_action["tool_args"]],
+                    start_to_close_timeout=timedelta(minutes=10),
+                    retry_policy=BOUNDED_RETRY_POLICY
+                )
+
+                # Update research context with results
+                self._update_context_with_results(tool_result, next_action["tool_name"])
+            else:
+                workflow.logger.warning(f"Tool validation failed: {tool_validation['reason']}")
             
-            return {
-                "success": True,
-                "research_context": self.research_context,
-                "papers_discovered": len(self.discovered_papers),
-                "analysis_count": len(self.analysis_results),
-                "final_summary": final_summary
-            }
-            
-        except Exception as e:
-            workflow.logger.error(f"Research workflow failed: {str(e)}")
-            self.research_context["status"] = "failed"
-            self.research_context["error"] = str(e)
-            
-            return {
-                "success": False,
-                "error": str(e),
-                "research_context": self.research_context
-            }
+            # Brief pause between iterations
+            await asyncio.sleep(1)
+        
+        # Step 3: Generate final research summary
+        self.research_context["status"] = "summarizing"
+        final_summary = await workflow.execute_activity(
+            llm_analyze,
+            args=[self.research_context, [], "summarize"],
+            start_to_close_timeout=timedelta(minutes=5),
+            retry_policy=BOUNDED_RETRY_POLICY
+        )
+        
+        self.research_context["status"] = "completed"
+        self.research_context["summary"] = final_summary
+        
+        return {
+            "success": True,
+            "research_context": self.research_context,
+            "papers_discovered": len(self.discovered_papers),
+            "analysis_count": len(self.analysis_results),
+            "final_summary": final_summary
+        }
 
     def _update_context_with_results(self, tool_result: Dict[str, Any], tool_name: str) -> None:
         """Update research context with tool execution results."""
