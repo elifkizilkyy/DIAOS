@@ -59,9 +59,55 @@ Next.js chat  ──workflow.start(ResearchWorkflow)──▶  Temporal server  
   - `semantic_search.py`: TF-IDF and Jaccard similarity against a built-in sample corpus.
   - `registry.py`: an older registry duplicating `tool_registry_activities.py`.
 - `config/arxiv_config.py`: arXiv/MCP settings.
+- `recording.py`: record and replay of external HTTP calls (see below). `worker.py` runs the
+  worker inside it.
 
 Adding a tool currently means touching three places: the handler chain in
 `dynamic_tool_activity.py`, the descriptions in `tool_registry_activities.py`, and `registry.py`.
+
+## Record and replay (`recording.py`, #13, REQ-M-03)
+
+The free APIs and the LLM change and fail on their own, so two live runs are not comparable.
+Every external HTTP response is recorded once and replayed, so the clean run and every fault run
+see the same world. It works at the HTTP level (vcrpy patches `requests` and `httpx`; the OpenAI
+SDK uses `httpx`), so the code under test is not changed and the same layer serves the baseline
+and the verifier.
+
+| `DIAOS_HTTP_MODE` | Behaviour |
+|---|---|
+| `live` (default) | Nothing is patched. |
+| `record` | Real calls; every request and response is added to the recording. Requests already recorded are replayed, so a recording can be extended. |
+| `replay` | No network. A request without a recording raises an error and is written to `<recording>.misses.jsonl`. |
+
+`DIAOS_RECORDING` names the recording file (YAML), required for `record` and `replay`.
+
+```bash
+cd temporal-worker
+# record once (network and API keys needed)
+DIAOS_HTTP_MODE=record DIAOS_RECORDING=~/diaos-recordings/pilot.yaml uv run worker
+# replay (no network)
+DIAOS_HTTP_MODE=replay DIAOS_RECORDING=~/diaos-recordings/pilot.yaml uv run worker
+```
+
+- **A run with misses is not a valid replay.** The current code swallows exceptions in its tools
+  (#8), so a missing recording there looks like an ordinary failed tool call. The misses file
+  keeps it visible; the evaluation (#26) must reject runs that have one.
+- **Matching** is on method, URL (including query) and body. The LLM request body contains the
+  whole prompt, so a replay only matches while the earlier answers, and therefore the prompts,
+  are the same. A retried request gets the same recorded answer again.
+- **Secrets** (`Authorization` and similar headers, `api_key`-style query parameters) are removed
+  before writing.
+- **The arXiv MCP server is off outside live mode.** It runs as a separate process, whose calls
+  cannot be recorded, so the arXiv tools use their direct API path (`arxiv` package) instead. The
+  baseline is therefore measured on that path.
+- **Local state also matters.** Downloaded papers are cached in `ARXIV_STORAGE_PATH`; start every
+  recorded or replayed run with an empty directory, or the replay skips requests that the
+  recording expects.
+- **Run the worker locally** (as above) for recorded runs. The `docker-compose` worker does not
+  pass `DIAOS_*` variables through yet.
+- **Keep recordings out of the repository** (they are large, and LLM answers may quote papers).
+- Simulated latency and rate limits for load tests are not part of this layer; they belong to
+  fault injection (#14).
 
 ## Known reliability problems (the "before" state; measure these first, then fix)
 
@@ -84,7 +130,9 @@ uv run pytest tests/unit -v          # unit tests for tools
 ./scripts/test.sh                    # unit, integration and coverage modes
 ```
 
-There are no workflow-level tests (Temporal test environment) or fault-injection tests yet.
+`tests/unit/test_recording.py` covers record and replay against a local HTTP server, so it needs
+no network. There are no workflow-level tests (Temporal test environment) or fault-injection
+tests yet.
 
 ## Citation verifier
 
