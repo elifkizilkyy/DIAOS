@@ -15,6 +15,7 @@ interface.
 | `postgresql` | 5432 | Temporal persistence (user/pass `temporal`) |
 | `temporal` | 7233 | Temporal server (`auto-setup` image) |
 | `temporal-ui` | 8080 | Web UI: inspect workflow histories, retries, failures |
+| `grobid` | 8070 | GROBID 0.9.1 (CRF models): PDF to TEI XML for `src/extraction/`. The worker reaches it through `GROBID_URL` |
 | `temporal-worker` | – | Python worker, runs `uv run worker`, mounts `src/` read-only |
 | `redis` | 6379 | Started but not used by the worker yet |
 | client | 3000 | Next.js app (`temporal-client/`), run separately with bun |
@@ -59,6 +60,21 @@ Next.js chat  ──workflow.start(ResearchWorkflow)──▶  Temporal server  
   - `semantic_search.py`: TF-IDF and Jaccard similarity against a built-in sample corpus.
   - `registry.py`: an older registry duplicating `tool_registry_activities.py`.
 - `config/arxiv_config.py`: arXiv/MCP settings.
+- `extraction/`: a paper's references and the sentences citing each one, from the PDF through
+  GROBID (issue #21). Not registered in the worker yet; the verifier workflow will call it from an
+  activity.
+  - `extract_references_and_citations(pdf_path)` in `__init__.py` runs four stages in order:
+    1. GROBID's own links, as parsed by us (wrong sentence splits repaired, references extracted
+       twice collapsed);
+    2. author-year links corrected;
+    3. the markers GROBID left unlinked, linked;
+    4. the markers GROBID left as plain text (tables, captions, labels), found and linked.
+  - `grobid_extraction.py`: the GROBID call (`GROBID_URL`) and the TEI parsing.
+    `citation_linking.py`: links on exact matches only; ambiguous markers stay unlinked.
+  - **Errors:** a GROBID failure raises (`raise_for_status`); nothing is caught, so a future
+    activity's retries see it.
+  - **Measured and improved** with the `improve-extraction` skill (`.claude/skills/`). The numbers
+    are in `experiments/extraction/results.md`.
 
 Adding a tool currently means touching three places: the handler chain in
 `dynamic_tool_activity.py`, the descriptions in `tool_registry_activities.py`, and `registry.py`.

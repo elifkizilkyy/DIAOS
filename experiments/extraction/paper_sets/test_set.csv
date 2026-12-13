@@ -1,0 +1,31 @@
+paper_id,source,field,query,citation_style,license,expected_references,expected_citations
+2301.00898,arxiv,mathematics: combinatorics,math.CO,label,arXiv,32,83
+2301.00398,arxiv,mathematics: probability,math.PR,numbered,arXiv,26,49
+2301.00518,arxiv,mathematics: number theory,math.NT,label,arXiv,22,47
+2301.00387,arxiv,computer science: algorithms,cs.DS,author-year,arXiv,71,53
+2301.00361,arxiv,physics: high-energy theory,hep-th,numbered,arXiv,32,62
+2301.00472,arxiv,physics: condensed matter,cond-mat.str-el,author-year,arXiv,33,39
+2301.00382,arxiv,physics: optics,physics.optics,numbered,arXiv,54,91
+2301.00481,arxiv,astrophysics: galaxies,astro-ph.GA,author-year,arXiv,84,160
+2301.00313,arxiv,astrophysics: stars,astro-ph.SR,author-year,arXiv,72,90
+2301.00325,arxiv,statistics: methodology,stat.ME,numbered,arXiv,20,32
+2301.00440,arxiv,statistics: applications,stat.AP,author-year,arXiv,64,84
+2301.00340,arxiv,electrical engineering: signal processing,eess.SP,numbered,arXiv,38,85
+2301.00322,arxiv,electrical engineering: control,eess.SY,numbered,arXiv,20,31
+2301.01362,arxiv,economics: econometrics,econ.EM,author-year,arXiv,41,60
+2301.00556,arxiv,biology: populations and evolution,q-bio.PE,author-year,arXiv,57,59
+PMC10662720,pmc,medicine: general,PLoS Med,numbered,CC BY,43,73
+PMC10740308,pmc,medicine: general,BMC Med,numbered,CC BY,93,125
+PMC10685916,pmc,medicine: clinical,BMJ Open,numbered,CC BY,29,60
+PMC11421477,pmc,medicine: clinical,Front Med (Lausanne),numbered,CC BY,39,52
+PMC10796145,pmc,biology: life sciences,Elife,author-year,CC BY,67,109
+PMC10686636,pmc,biology: life sciences,PLoS Biol,numbered,CC BY,52,86
+PMC10752886,pmc,biology: multidisciplinary,Nat Commun,numbered,CC BY,56,103
+PMC10781271,pmc,engineering: sensors,Sensors (Basel),numbered,CC BY,39,40
+PMC10731325,pmc,engineering: multidisciplinary,R Soc Open Sci,numbered,CC BY,67,93
+PMC10753567,pmc,chemistry,ACS Omega,numbered,CC BY,130,163
+PMC10780513,pmc,chemistry,Molecules,numbered,CC BY,115,152
+PMC10691920,pmc,environmental science,Environ Int,author-year,CC BY,46,56
+PMC10720226,pmc,environmental science,Environ Health,numbered,CC BY,90,159
+PMC11447965,pmc,psychology,Front Psychol,author-year,CC BY,68,103
+PMC10853416,pmc,neuroscience,Front Hum Neurosci,numbered,CC BY,95,108

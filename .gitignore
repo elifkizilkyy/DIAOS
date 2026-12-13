@@ -248,3 +248,7 @@ Thumbs.db
 /data/
 /output/
 /cache/
+# Papers for the extraction experiment: viewable locally, never committed (licenses, size)
+experiments/extraction/papers/
+# Miss analyses: regenerated from the papers' saved output, and they quote the papers
+experiments/extraction/miss_analysis/
