@@ -25,6 +25,7 @@ from src.workflows.research_workflow import ResearchWorkflow  # noqa: E402
 from src.activities.dynamic_tool_activity import dynamic_tool_activity  # noqa: E402
 from src.activities.llm_activities import llm_analyze, llm_plan_research  # noqa: E402
 from src.activities.tool_registry_activities import get_available_tools, get_tool_descriptions, validate_tool_usage  # noqa: E402
+from src.faults import fault_injection  # noqa: E402
 from src.recording import http_recording  # noqa: E402
 
 
@@ -72,7 +73,8 @@ async def main() -> None:
         
         # Run worker. External HTTP calls are recorded or replayed when DIAOS_HTTP_MODE says so
         # (issue #13); in the default live mode nothing changes.
-        with http_recording():
+        # Faults (#14) are injected above the recording layer (#13), so they are never recorded.
+        with http_recording(), fault_injection():
             await worker.run()
         
     except Exception as e:

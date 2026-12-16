@@ -1,0 +1,6 @@
+# S2: API errors, rate limits and timeouts on the literature sources, 20% of requests each.
+seed: 1
+rules:
+  - {scenario: S2, fault: http_503, rate: 0.2, hosts: [export.arxiv.org, api.openalex.org, api.crossref.org, dblp.org]}
+  - {scenario: S2, fault: http_429, rate: 0.2, hosts: [export.arxiv.org, api.openalex.org, api.crossref.org, dblp.org]}
+  - {scenario: S2, fault: timeout, rate: 0.2, hosts: [export.arxiv.org, api.openalex.org, api.crossref.org, dblp.org]}

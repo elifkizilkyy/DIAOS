@@ -1,0 +1,4 @@
+# S3: source answers cut off halfway.
+seed: 1
+rules:
+  - {scenario: S3, fault: truncated_body, fraction: 0.5, rate: 0.5, hosts: [export.arxiv.org, api.openalex.org, api.crossref.org, dblp.org]}

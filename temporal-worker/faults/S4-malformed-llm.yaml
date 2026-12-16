@@ -1,0 +1,5 @@
+# S4: the LLM answer is cut off (invalid JSON) or valid JSON of the wrong shape.
+seed: 1
+rules:
+  - {scenario: S4, fault: llm_truncated_json, rate: 0.3, hosts: [api.openai.com, chat.kiconnect.nrw]}
+  - {scenario: S4, fault: llm_wrong_schema, rate: 0.3, hosts: [api.openai.com, chat.kiconnect.nrw]}

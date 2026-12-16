@@ -1,0 +1,4 @@
+# S2: the LLM times out on every call.
+seed: 1
+rules:
+  - {scenario: S2, fault: timeout, hosts: [api.openai.com, chat.kiconnect.nrw]}

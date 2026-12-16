@@ -106,6 +106,46 @@ DIAOS_HTTP_MODE=replay DIAOS_RECORDING=~/diaos-recordings/pilot.yaml uv run work
 - Simulated latency and rate limits for load tests are not part of this layer; they belong to
   fault injection (#14).
 
+## Fault injection (`faults.py`, #14, REQ-M-07)
+
+Injects the failure scenarios on purpose, so the baseline and every fix are measured under the
+same faults. HTTP faults are injected in the HTTP clients (`requests.Session.send`,
+`httpx.Client.send`, `httpx.AsyncClient.send`), so the code under test is not changed. They sit
+above the recording layer: the same configuration works in live, record and replay mode, and an
+injected fault is never written to a recording. `worker.py` runs the worker inside both.
+
+| Fault | Scenario | What happens |
+|---|---|---|
+| `http_500`, `http_502`, `http_503`, `http_429` | S2, S7 | Error answer without calling the service (`429` with `Retry-After`). |
+| `timeout`, `connection_error` | S2, S7 | The HTTP client's own exception is raised, without waiting. |
+| `empty_result` | S3 | Real answer, but JSON lists emptied and Atom `<entry>` elements removed. |
+| `truncated_body` | S3 | Real answer cut off (`fraction` kept). |
+| `llm_truncated_json`, `llm_wrong_schema` | S4 | The LLM's message content cut in half, or replaced by JSON of the wrong shape. |
+| `placeholder_pdf` | S6 | A downloaded PDF replaced by placeholder content. |
+| worker crash (`scripts/crash_worker.py`) | S1 | The worker is killed with SIGKILL mid-run and restarted. |
+
+`DIAOS_FAULTS` names a configuration (YAML or JSON file, or inline JSON); not set means no
+faults. Each rule picks a fault, the hosts and path it applies to, a `rate`, and optionally
+`after` (skip the first matches) and `max`. One file per scenario is in `temporal-worker/faults/`.
+
+```bash
+cd temporal-worker
+DIAOS_HTTP_MODE=replay DIAOS_RECORDING=~/diaos-recordings/pilot.yaml \
+  DIAOS_FAULTS=faults/S7-all-sources-down.yaml DIAOS_FAULT_LOG=~/diaos-runs/s7.jsonl uv run worker
+# S1, combinable with the above
+uv run python scripts/crash_worker.py --after 20 --times 2 -- uv run worker
+```
+
+- **Reproducible.** Whether a request gets a fault is decided by a hash of the `seed`, the rule
+  and the request (method, URL, body, and how often it was seen before), not by call order. Two
+  runs with the same seed and the same requests get the same faults, also with concurrent calls.
+- **Audited.** Every injected fault (and every S1 crash) is logged as a warning and appended to
+  `DIAOS_FAULT_LOG` (JSONL: time, scenario, fault, request). The evaluation (#26) reads it to
+  check that a fault run got the faults it was meant to.
+- **Not covered here:** S5 (the model wrongly reports a match) is a property of the verifier and
+  is measured on the test set, not injected. S8 (overload) and S9 (cached failures) need the
+  verifier's parallel runs and cache, and come with #30 and #19.
+
 ## Known reliability problems (the "before" state; measure these first, then fix)
 
 | Problem | Where | Effect | Scenario |
