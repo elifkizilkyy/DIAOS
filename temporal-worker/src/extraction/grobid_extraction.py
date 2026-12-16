@@ -38,7 +38,7 @@ XML_ID = "{http://www.w3.org/XML/1998/namespace}id"
 NUMBERED_MARKER_PATTERN = re.compile(r"^(?!.*\d{4})[\[\]()\d\s,–-]+$")
 # One label citation (alpha styles): "Abh56", "HH92", "BEAEO20", "And18a", "RSR+19".
 LABEL_CITATION_PATTERN = re.compile(
-    r"(?<![A-Za-z\d])(?P<letters>[A-Z][A-Za-z]{0,7})(?P<more_authors>\+)?(?P<year>\d{2})[a-z]?(?![A-Za-z\d])"
+    r"(?<![A-Za-z\d])(?P<letters>[A-Z][A-Za-z]{0,7})(?P<more_authors>\s*\+\s*)?(?P<year>\d{2})[a-z]?(?![A-Za-z\d])"
 )
 # Text in square brackets: "[HH92, Hoc94]", "[GR93, Theorem 4.2]".
 BRACKETED_TEXT_PATTERN = re.compile(r"\[([^\[\]]{1,200})\]")

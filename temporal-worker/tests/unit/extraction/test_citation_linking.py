@@ -116,6 +116,10 @@ class TestLabelMarkers:
     def test_first_initials_and_more_authors(self):
         assert find_label_reference_ids("[RSR+19]", self.references) == ["b2"]
 
+    def test_spaces_around_the_plus(self):
+        # As GROBID writes GPT-3's labels.
+        assert find_label_reference_ids("[RSR + 19,", self.references) == ["b2"]
+
     def test_ambiguous_label_stays_unlinked(self):
         second_hh92 = reference(
             "b3",

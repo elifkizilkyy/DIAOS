@@ -10,8 +10,11 @@ and the sentences that cite them? This folder holds the data and the lab record:
 - **Here:** the paper sets ([`paper_sets/`](paper_sets/)), the downloaded papers and the miss
   analyses (git-ignored `papers/` and `miss_analysis/`), and the measured numbers ([results.md](results.md)).
 
-The commands below run from the repo root. `$SCRIPTS` stands for
-`uv run --project temporal-worker python .claude/skills/improve-extraction/scripts`.
+The commands below run from the repo root, with:
+
+```bash
+SCRIPTS=.claude/skills/improve-extraction/scripts
+```
 
 ## Setup
 
@@ -50,7 +53,7 @@ These 24 papers are the **dev set**: the linker and the link check were tuned on
 in [`paper_sets/test_set.csv`](paper_sets/test_set.csv) and downloaded into the git-ignored `experiments/extraction/papers/test/`:
 
 ```bash
-$SCRIPTS/fetch_paper_set.py test
+uv run --project temporal-worker python $SCRIPTS/fetch_paper_set.py test
 ```
 
 - 15 arXiv papers (mathematics, physics, astrophysics, statistics, electrical engineering, economics,
@@ -63,13 +66,13 @@ $SCRIPTS/fetch_paper_set.py test
 `select_paper_set.py test` chose them (one query per field, first candidates that pass the checks) and
 wrote `test_set.csv`; it only needs to run again to build a new set.
 
-**Analysis set** (for finding out why citations are missed, not for reporting): 100 papers from
-2024, one per arXiv category or journal, broader than the test set (50 arXiv categories, 50 PMC
+**Analysis set** (for finding out why citations are missed, not for reporting): 99 papers from
+2024, one per arXiv category or journal, broader than the test set (50 arXiv categories, 49 PMC
 journals), listed in `paper_sets/analysis_set.csv` and downloaded into the git-ignored `papers/analysis/`:
 
 ```bash
-$SCRIPTS/select_paper_set.py analysis   # chose them, once
-$SCRIPTS/fetch_paper_set.py analysis    # downloads them again
+uv run --project temporal-worker python $SCRIPTS/select_paper_set.py analysis   # chose them, once
+uv run --project temporal-worker python $SCRIPTS/fetch_paper_set.py analysis    # downloads them again
 ```
 
 PMC papers are downloaded at two per second with a 30-second pause after every 10; arXiv keeps its
@@ -78,8 +81,8 @@ documented rate of one request every 3 seconds.
 ## Run
 
 ```bash
-$SCRIPTS/evaluate_extraction.py experiments/extraction/papers/dev
-$SCRIPTS/evaluate_extraction.py experiments/extraction/papers/test --reuse-tei   # saved GROBID output, seconds
+uv run --project temporal-worker python $SCRIPTS/evaluate_extraction.py experiments/extraction/papers/dev
+uv run --project temporal-worker python $SCRIPTS/evaluate_extraction.py experiments/extraction/papers/test --reuse-tei   # saved GROBID output, seconds
 ```
 
 It prints one row per paper, then the totals per stage (overall, per source, per citation style).
@@ -88,7 +91,7 @@ Then, to classify every missed citation and wrong link by its reason (reads the 
 `grobid.tei.xml`, so GROBID doesn't run again):
 
 ```bash
-$SCRIPTS/analyse_misses.py experiments/extraction/papers/analysis
+uv run --project temporal-worker python $SCRIPTS/analyse_misses.py experiments/extraction/papers/analysis
 ```
 
 It writes the git-ignored `miss_analysis/<set>.json`: per paper, the number of misses for each reason, the wrong

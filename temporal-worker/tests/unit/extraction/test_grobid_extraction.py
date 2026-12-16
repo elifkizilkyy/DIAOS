@@ -112,6 +112,17 @@ def test_untagged_label_citations_are_found_in_brackets():
     assert labels == ["HH92", "Hoc94", "GR93"]
 
 
+def test_untagged_labels_with_spaces_around_the_plus_are_found():
+    tei_xml = tei_document(
+        ["<s>Larger models [VSP + 17, MPL19] help, see [Table 12].</s>"],
+        ["Vaswani, A. et al. Attention is all you need. 2017."],
+    )
+    labels = [
+        citation_marker.text for citation_marker in find_label_citation_markers(tei_xml)
+    ]
+    assert labels == ["VSP + 17", "MPL19"]
+
+
 def test_grobid_error_raises(monkeypatch, tmp_path):
     pdf_path = tmp_path / "paper.pdf"
     pdf_path.write_bytes(b"%PDF-1.4")

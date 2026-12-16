@@ -1,24 +1,16 @@
 # GROBID reference extraction: results (issue #21)
 
-Run on 2026-12-11 with GROBID 0.9.1 (CRF models, citation consolidation off) on 24 open-access
-arXiv papers from machine learning, computer vision, NLP, particle physics and quantum computing.
-How to reproduce: see [README.md](README.md).
+Measured on 2026-12-16 with GROBID 0.9.1 (CRF models, citation consolidation off). How to
+reproduce: see [README.md](README.md). Terms: see the [glossary](../glossary.md).
 
-**Overall:** 1,308 of 1,321 expected references found (recall 99.0%), 1,341 extracted (precision
-97.5%), titles correct for 97.1% and years for 95.6% of the found references. Of the 2,603
-citations in the papers' text, GROBID links 77.1% correctly, and 98.5% of its links are right.
-Correcting its links, linking the markers it left unlinked and finding the citations in tables and
-captions raises that to 87.7%, with 99.9% of links right (see "Precision and recall of the citation
-links").
+| Set | Papers | Ref. recall | Ref. precision | Citation recall | Link precision |
+|---|---|---|---|---|---|
+| Dev: ML, vision, NLP, physics (arXiv); the pipeline was built on it | 24 | 99.0% | 97.5% | 91.0% | 99.9% |
+| **Test: across fields, held out** | 30 | **97.3%** | **98.4%** | **86.5%** | **98.8%** |
+| Analysis: across fields, used to find and fix failures | 99 | 97.8% | 97.7% | 86.7% | 99.5% |
 
-These 24 papers are the dev set: the linker and the check were tuned on them. On a **held-out test
-set** of 30 papers across fields (see "Test set"), reference recall is 97.3% and precision 98.3%;
-citation recall goes from 82.2% (GROBID) to 83.5% (ours), with 97.1% of links right. The test set
-brought out four failure types the dev set didn't have.
-
-**Update (2026-12-13):** fixes built on a third set of 99 papers (see "Fixes from the miss analysis")
-raise the test set's citation recall to 86.5% and its link precision to 98.8%. The sections above
-describe the state before them.
+These are the numbers of the current pipeline, and so are all tables below. The only older numbers
+are the "before" ones in "Fixes from the miss analysis".
 
 ## What the columns measure
 
@@ -59,8 +51,10 @@ reference's key? See "Precision and recall of the citation links".
   capped at its number of citations, summed and divided by Citations. Did we find each citation?
   A reference cited twice in one sentence can only be found once, so this slightly understates it.
 - **Link precision:** correct links ÷ checked links (correct or wrong). Is each link right?
-- **GROBID** is GROBID's own links; **ours** is after [our linker](../../temporal-worker/src/extraction/citation_linking.py) corrects
-  GROBID's author-year links and links the markers GROBID recognised but left unlinked.
+- **GROBID** is GROBID's own links as we parse them, with wrong sentence splits repaired and
+  references extracted twice collapsed. **Ours** is after all four stages: [our linker](../../temporal-worker/src/extraction/citation_linking.py)
+  corrects GROBID's author-year links and links the markers GROBID left unlinked, and the markers
+  GROBID left as plain text (tables, captions, labels) are found and linked too.
 
 ## Citation styles
 
@@ -68,7 +62,7 @@ How citations appear in the text and how the reference list is laid out:
 
 - **numbered:** `[14]` in the text, references numbered 1, 2, 3, …
 - **author-year:** `(Peters et al., 2018a)` in the text, references sorted alphabetically.
-- **label:** `[BMR+20]`, built from authors' initials and the year.
+- **label:** `[BMR+20]` (GROBID often writes `[BMR + 20]`), built from authors' initials and the year.
 - **two-column** is a page layout, not a citation style; it's listed because two-column text is
   harder to read from a PDF.
 
@@ -89,35 +83,35 @@ reason:
 The set therefore misses biblatex and hand-typed bibliographies, and papers without LaTeX source.
 Those need hand-labelled ground truth (#20).
 
-## Results
+## Results: dev set
 
 | Paper | Citation style | Expected | Extracted | Ref. recall | Ref. precision | Title correct | Year correct | Citations | Citation recall GROBID | Citation recall ours | Link precision GROBID | Link precision ours |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1207.7214 ATLAS Higgs discovery | numbered, physics | 141 | 145 | 99% | 97% | 92% | 95% | 182 | 89% | 89% | 100% | 100% |
-| 1301.3781 word2vec | numbered | 32 | 32 | 100% | 100% | 94% | 94% | 68 | 97% | 97% | 100% | 100% |
-| 1312.6114 VAE | author-year | 17 | 18 | 100% | 94% | 94% | 100% | 24 | 92% | 92% | 100% | 100% |
+| 1207.7214 ATLAS Higgs discovery | numbered, physics | 141 | 145 | 99% | 97% | 92% | 95% | 182 | 89% | 95% | 100% | 99% |
+| 1301.3781 word2vec | numbered | 32 | 32 | 100% | 100% | 94% | 94% | 68 | 97% | 99% | 100% | 100% |
+| 1312.6114 VAE | label | 17 | 18 | 100% | 94% | 94% | 100% | 24 | 92% | 100% | 100% | 100% |
 | 1406.2661 GAN | numbered | 31 | 31 | 100% | 100% | 100% | 100% | 44 | 98% | 98% | 100% | 100% |
 | 1409.0473 Attention (Bahdanau) | author-year | 29 | 29 | 100% | 100% | 100% | 100% | 62 | 74% | 95% | 100% | 100% |
 | 1411.4028 QAOA | numbered, physics | 5 | 5 | 100% | 100% | 100% | 80% | 5 | 100% | 100% | 100% | 100% |
-| 1505.04597 U-Net | numbered | 14 | 14 | 100% | 100% | 100% | 86% | 24 | 92% | 92% | 100% | 100% |
-| 1506.02640 YOLO | numbered, two-column | 39 | 39 | 100% | 100% | 95% | 90% | 74 | 68% | 81% | 100% | 100% |
-| 1512.03385 ResNet | numbered, two-column | 50 | 50 | 100% | 100% | 96% | 100% | 177 | 82% | 82% | 100% | 100% |
+| 1505.04597 U-Net | numbered | 14 | 14 | 100% | 100% | 100% | 86% | 24 | 92% | 100% | 100% | 100% |
+| 1506.02640 YOLO | numbered, two-column | 39 | 39 | 100% | 100% | 95% | 90% | 74 | 68% | 86% | 100% | 98% |
+| 1512.03385 ResNet | numbered, two-column | 50 | 50 | 100% | 100% | 96% | 100% | 177 | 82% | 92% | 100% | 100% |
 | 1602.04938 LIME | numbered, ACM two-column | 29 | 30 | 100% | 97% | 97% | 100% | 50 | 98% | 100% | 100% | 100% |
-| 1603.02754 XGBoost | numbered, ACM two-column | 25 | 26 | 100% | 96% | 100% | 88% | 45 | 89% | 93% | 100% | 100% |
-| 1608.06993 DenseNet | numbered, two-column | 43 | 43 | 100% | 100% | 98% | 79% | 99 | 88% | 88% | 100% | 100% |
-| 1609.02907 GCN | author-year | 32 | 32 | 100% | 100% | 100% | 100% | 83 | 87% | 87% | 100% | 100% |
-| 1703.06870 Mask R-CNN | numbered, two-column | 45 | 46 | 100% | 98% | 100% | 82% | 155 | 83% | 83% | 100% | 100% |
-| 1706.03762 Transformer | numbered | 40 | 40 | 100% | 100% | 98% | 100% | 76 | 76% | 76% | 100% | 100% |
+| 1603.02754 XGBoost | numbered, ACM two-column | 25 | 26 | 100% | 96% | 100% | 88% | 45 | 89% | 96% | 100% | 100% |
+| 1608.06993 DenseNet | numbered, two-column | 43 | 43 | 100% | 100% | 98% | 79% | 99 | 88% | 98% | 100% | 100% |
+| 1609.02907 GCN | author-year | 32 | 32 | 100% | 100% | 100% | 100% | 83 | 87% | 88% | 100% | 100% |
+| 1703.06870 Mask R-CNN | numbered, two-column | 45 | 46 | 100% | 98% | 100% | 82% | 155 | 83% | 95% | 100% | 100% |
+| 1706.03762 Transformer | numbered | 40 | 40 | 100% | 100% | 98% | 100% | 76 | 76% | 100% | 100% | 100% |
 | 1810.04805 BERT | author-year | 56 | 55 | 98% | 100% | 98% | 96% | 100 | 76% | 88% | 100% | 100% |
-| 1907.11692 RoBERTa | author-year | 51 | 51 | 100% | 100% | 100% | 96% | 110 | 71% | 86% | 86% | 100% |
-| 1910.10683 T5 | author-year, 67 pages | 133 | 132 | 99% | 100% | 98% | 100% | 285 | 76% | 91% | 96% | 100% |
-| 2005.11401 RAG | numbered | 68 | 69 | 100% | 99% | 100% | 100% | 130 | 92% | 92% | 100% | 100% |
-| 2005.14165 GPT-3 | label (`[BMR+20]`), 75 pages | 144 | 158 | 95% | 87% | 95% | 96% | 236 | 29% | 29% | 100% | 100% |
-| 2010.11929 ViT | author-year | 58 | 58 | 100% | 100% | 98% | 100% | 100 | 82% | 93% | 100% | 100% |
+| 1907.11692 RoBERTa | author-year | 51 | 51 | 100% | 100% | 100% | 96% | 110 | 71% | 93% | 86% | 100% |
+| 1910.10683 T5 | author-year, 67 pages | 133 | 132 | 99% | 100% | 98% | 100% | 285 | 76% | 92% | 96% | 100% |
+| 2005.11401 RAG | numbered | 68 | 69 | 100% | 99% | 100% | 100% | 130 | 92% | 98% | 100% | 100% |
+| 2005.14165 GPT-3 | label (`[BMR+20]`), 75 pages | 144 | 158 | 95% | 87% | 95% | 96% | 236 | 29% | 65% | 100% | 100% |
+| 2010.11929 ViT | author-year | 58 | 58 | 100% | 100% | 98% | 100% | 100 | 82% | 94% | 100% | 100% |
 | 2106.09685 LoRA | author-year | 62 | 63 | 100% | 98% | 100% | 95% | 139 | 78% | 93% | 100% | 100% |
-| 2201.11903 Chain-of-thought | author-year | 86 | 84 | 97% | 99% | 95% | 89% | 151 | 65% | 87% | 92% | 99% |
+| 2201.11903 Chain-of-thought | author-year | 86 | 84 | 97% | 99% | 95% | 89% | 151 | 65% | 92% | 92% | 99% |
 | 2203.02155 InstructGPT | author-year, 68 pages | 91 | 91 | 100% | 100% | 99% | 100% | 184 | 90% | 90% | 100% | 100% |
-| **All 24** | | **1,321** | **1,341** | **99.0%** | **97.5%** | **97.1%** | **95.6%** | **2,603** | **77.1%** | **83.4%** | **98.5%** | **99.95%** |
+| **All 24** | | **1,321** | **1,341** | **99.0%** | **97.5%** | **97.1%** | **95.6%** | **2,603** | **77.1%** | **91.0%** | **98.5%** | **99.9%** |
 
 GROBID took 1.5–8.8 s per paper. DOIs are rarely extracted because most of these papers don't
 print them; RAG (30%) and chain-of-thought (27%) are the exceptions. arXiv IDs are found where the
@@ -144,15 +138,15 @@ the year (REQ-F-05) would then fail and report `metadata_mismatch` for a correct
 
 ### Where citing sentences are missing
 
-GROBID misses 594 of the 2,603 citations. By citation style:
+GROBID misses 597 of the 2,603 citations; after all our stages, 235 are still missed. By citation style:
 
-| Style | Papers | Citations | Found |
-|---|---|---|---|
-| Numbered | 13 | 1,129 | 86% |
-| Author-year | 10 | 1,238 | 78% |
-| Label (GPT-3) | 1 | 236 | 29% |
+| Style | Papers | Citations | Found by GROBID | Found by ours |
+|---|---|---|---|---|
+| Numbered | 13 | 1,129 | 86% | 96% |
+| Author-year | 9 | 1,214 | 78% | 92% |
+| Label (GPT-3, VAE) | 2 | 260 | 35% | 68% |
 
-The causes:
+What GROBID misses, and why:
 
 - **Tables and figures:** 237 citations (9.1%) sit inside tables or figures, which GROBID doesn't
   split into sentences (now mostly found, see "Citations in tables and captions"). This is most of the gap in the numbered papers: 30% of YOLO's citations,
@@ -161,10 +155,11 @@ The causes:
   `Mikolov et al., 2013b,a`), years missing entirely (`Radford et al., b`), and `inter alia` are
   recognised but not linked. T5 has 35 such markers, chain-of-thought 29 and LoRA 19.
 - **Unrecognised labels:** GPT-3's labels like `[VSP + 17]` are mostly not recognised as citations,
-  so 167 of its 236 citations are missed, and nothing reports them.
+  so GROBID misses 168 of its 236 citations, and nothing reports them. We find half of them; see
+  "What is left" for the rest.
 - **Grouped markers:** runs like `[5] [38] [31] [14]` that GROBID keeps as one unlinked marker.
 
-The per-reference view hides part of this: ResNet has a citing sentence for every reference, but
+The per-reference view hides part of this: with GROBID's links alone, ResNet has a citing sentence for every reference, but
 misses 18% of its citations, e.g. 13 of 26 citations of VGG (10 of them in tables).
 
 ### Linking the unlinked markers
@@ -266,25 +261,28 @@ same sentence also cites GPT-3).
 
 | Stage | Citation recall | Link precision | Wrong links |
 |---|---|---|---|
-| GROBID | 2,007 / 2,603 = 77.1% | 1,889 / 1,917 = 98.5% | 28 |
-| + correct GROBID's author-year links (30 corrected) | 2,036 / 2,603 = 78.2% | 1,917 / 1,918 = 99.95% | 1 |
-| + link the unlinked markers (136 added) | 2,170 / 2,603 = 83.4% | 2,042 / 2,043 = 99.95% | 1 |
-| + citations in tables and captions (135 added) | **2,282 / 2,603 = 87.7%** | **2,129 / 2,131 = 99.9%** | 2 |
+| GROBID | 2,006 / 2,603 = 77.1% | 1,887 / 1,915 = 98.5% | 28 |
+| + correct GROBID's author-year links (30 corrected) | 2,035 / 2,603 = 78.2% | 1,915 / 1,916 = 99.9% | 1 |
+| + link the unlinked markers (136 added) | 2,168 / 2,603 = 83.3% | 2,036 / 2,038 = 99.9% | 2 |
+| + plain-text markers: tables and captions (136 added), labels in the text (91 added) | **2,368 / 2,603 = 91.0%** | **2,190 / 2,193 = 99.9%** | 3 |
 
-By citation style, GROBID → after linking the unlinked markers (before the tables stage):
+By citation style, GROBID → ours:
 
 | Style | Citations | Citation recall | Link precision |
 |---|---|---|---|
-| Numbered | 1,129 | 86.3% → 87.4% | 100% → 100% |
-| Author-year | 1,238 | 77.9% → **90.1%** | 97.0% → 99.9% |
-| Label (GPT-3) | 236 | 28.8% → 28.8% | 100% → 100% |
+| Numbered | 1,129 | 86.3% → **95.6%** | 100% → 99.8% |
+| Author-year | 1,214 | 77.6% → **91.5%** | 96.9% → 99.9% |
+| Label (GPT-3, VAE) | 260 | 34.6% → **68.5%** | 100% → 100% |
 
-**Both wrong links left are false alarms of the check.** One is the merged ATLAS table row above.
-In the other, GROBID glued two sentences together
-(`… (Ouyang et al., 2022).The second is LaMDA (Thoppilan et al., 2022) …`, no space), and the check
-aligned the pair to the first LaTeX sentence only, so the correct LaMDA link looks wrong.
+**Three links still count as wrong; the first two are false alarms of the check:**
+- the merged ATLAS table row above;
+- two sentences GROBID glued together (`… (Ouyang et al., 2022).The second is LaMDA (Thoppilan et
+  al., 2022) …`, no space): the check aligned the pair to the first LaTeX sentence only, so the
+  correct LaMDA link looks wrong;
+- YOLO's `… fast. [5] [38] … However, …`: the markers come after the period in a paper that
+  otherwise cites before it, so they stay with the next sentence. Right reference, wrong sentence.
 
-**Limits of the check.** 173 links (8%) can't be checked, almost all sentences GROBID mangled (table
+**Limits of the check.** 198 links (8%) can't be checked, almost all sentences GROBID mangled (table
 rows, bullet lists, fragments); 2 more point to merged entries (Graves/Gururangan, Zaremba/Zelikman),
 extraction errors already counted in recall. A wrong link also passes when its sentence happens to
 cite the wrongly linked paper too, as in LoRA. Its first version reported 5 alignment errors as wrong
@@ -306,41 +304,40 @@ citation of 11, so the reader expands its numbers along the reference list.
 
 | | Papers | Ref. recall | Ref. precision | Citation recall GROBID → ours | Link precision GROBID → ours |
 |---|---|---|---|---|---|
-| Dev set (ML-heavy arXiv) | 24 | 99.0% | 97.5% | 77.1% → 87.7% | 98.5% → 99.9% |
-| **Test set** | 30 | **97.3%** | **98.3%** | **82.2% → 83.5%** | **97.1% → 97.1%** |
-| arXiv | 15 | 96.4% | 98.2% | 74.8% → 76.9% | 99.1% → 99.0% |
-| PubMed Central | 15 | 98.0% | 98.3% | 87.2% → 88.1% | 95.9% → 96.0% |
-| Numbered | 18 | 98.7% | 98.4% | 87.3% → 88.0% | 96.0% → 96.0% |
-| Author-year | 10 | 94.7% | 97.9% | 76.5% → 79.1% | 99.1% → 99.2% |
-| Label | 2 | 100% | 100% | 56.2% → 56.2% | 100% → 100% |
+| Dev set (ML-heavy arXiv) | 24 | 99.0% | 97.5% | 77.1% → 91.0% | 98.5% → 99.9% |
+| **Test set** | 30 | **97.3%** | **98.4%** | **83.4% → 86.5%** | **98.8% → 98.8%** |
+| arXiv | 15 | 96.4% | 98.5% | 75.2% → 81.5% | 99.7% → 99.7% |
+| PubMed Central | 15 | 98.0% | 98.3% | 89.1% → 89.9% | 98.2% → 98.2% |
+| Numbered | 18 | 98.7% | 98.6% | 89.3% → 90.3% | 98.5% → 98.5% |
+| Author-year | 10 | 94.7% | 97.9% | 76.5% → 79.1% | 99.2% → 99.2% |
+| Label | 2 | 100% | 100% | 56.2% → 86.2% | 100% → 100% |
 
 What it shows:
 
 - **Reference extraction generalises:** 97% recall and 98% precision across fields, as on the dev set.
-- **Our linking adds little here** (+1.3 points), and no wrong links: the test papers have few of the
-  author-year markers GROBID leaves unlinked or links wrongly. The tables stage adds most of it.
-- **Label styles are confirmed** as the main gap in mathematics: 71% and 30% recall on the two
-  label-style papers.
-- **Link precision is lower (97.1%), almost entirely from one new failure** (46 of 57 wrong links):
-  in styles that place the citation after the period (`… outcomes.⁷ Nonetheless, …`; BMJ Open, ACS
-  Omega), GROBID splits the sentence at the period and attaches the citation to the *next* sentence.
-  The reference is right, but the verifier would check the claim against the wrong sentence. The check
-  counts this as wrong because the sentence doesn't cite that reference. Without these two papers,
-  link precision is 99.4%.
+- **Our linking adds 3.1 points of recall** (76 citations) without a new wrong link. About half
+  comes from the two label-style mathematics papers, now at 90% and 79% (GROBID: 71% and 30%).
+- **19 of the 25 wrong links are in two papers** whose style places the citation after the period
+  (`… outcomes.⁷ Nonetheless, …`). GROBID splits the sentence at the period and attaches the
+  citation to the *next* one; the repair removed most of these. In ACS Omega (15 left), GROBID
+  glues several sentences into one, or links `[11]`–`[14]` to references 16–19; in BMJ Open, 4 are
+  left. Without these two papers, link precision is 99.7%.
 
-The other new failures:
+Failures the dev set didn't have:
 
 - **Digits that aren't text** (stat.AP, 2301.00440): the PDF uses old-style figures (`/two.osf`)
   without a Unicode mapping, so its text has no digits. Every year is missing (`(Karner et al., ;
   Rowangould, )`), GROBID can't link a single citation (0% recall), and nothing reports it.
 - **Two reference lists in one PDF** (stat.ME, 2301.00325): arXiv compiles the paper and its
   supplement into one PDF, each numbered from 1, and GROBID can't tell which list `[5]` refers to.
+  No checked link is wrong here any more, but recall is only 72%. The linker's guard needs a
+  "References" heading between the lists, which this paper doesn't have.
 - **Two references with the same author and year without a letter** (psychology,
   PMC11447965): two papers by "McElroy et al. (2020)"; GROBID picks one, and 4 links go to the wrong one.
   Our linker sees two candidates and leaves GROBID's link.
 
-Smaller ones: 1 link to a revtex footnote stored in the bibliography (`Note1`), and 2 to check by hand
-(a numbered link in eess.SP, a caption link in optics).
+Smaller ones: 1 link to a revtex footnote stored in the bibliography (`Note1`), and 1 numbered link
+in eess.SP to check by hand.
 
 **Answer-key fixes the test set brought out**, all in the evaluation, none in the pipeline (the dev-set
 numbers are unchanged):
@@ -365,16 +362,16 @@ Per paper:
 
 | Paper | Source | Field | Style | Refs | Ref. recall | Ref. precision | Citations | Citation recall (GROBID → ours) | Link precision (ours) |
 |---|---|---|---|---|---|---|---|---|---|
-| [2301.00898](https://arxiv.org/abs/2301.00898) | arxiv | mathematics: combinatorics | label | 32 | 100% | 100% | 83 | 71% → 71% | 100% |
+| [2301.00898](https://arxiv.org/abs/2301.00898) | arxiv | mathematics: combinatorics | label | 32 | 100% | 100% | 83 | 71% → 90% | 100% |
 | [2301.00398](https://arxiv.org/abs/2301.00398) | arxiv | mathematics: probability | numbered | 26 | 100% | 100% | 49 | 76% → 76% | 100% |
-| [2301.00518](https://arxiv.org/abs/2301.00518) | arxiv | mathematics: number theory | label | 22 | 100% | 100% | 47 | 30% → 30% | 100% |
+| [2301.00518](https://arxiv.org/abs/2301.00518) | arxiv | mathematics: number theory | label | 22 | 100% | 100% | 47 | 30% → 79% | 100% |
 | [2301.00387](https://arxiv.org/abs/2301.00387) | arxiv | computer science: algorithms | author-year | 71 | 100% | 99% | 53 | 83% → 85% | 100% |
 | [2301.00361](https://arxiv.org/abs/2301.00361) | arxiv | physics: high-energy theory | numbered | 32 | 100% | 97% | 62 | 100% → 100% | 100% |
 | [2301.00472](https://arxiv.org/abs/2301.00472) | arxiv | physics: condensed matter | author-year | 33 | 91% | 97% | 39 | 92% → 92% | 97% |
-| [2301.00382](https://arxiv.org/abs/2301.00382) | arxiv | physics: optics | numbered | 54 | 100% | 100% | 91 | 98% → 99% | 99% |
+| [2301.00382](https://arxiv.org/abs/2301.00382) | arxiv | physics: optics | numbered | 54 | 100% | 100% | 91 | 98% → 100% | 100% |
 | [2301.00481](https://arxiv.org/abs/2301.00481) | arxiv | astrophysics: galaxies | author-year | 84 | 96% | 98% | 160 | 68% → 76% | 100% |
 | [2301.00313](https://arxiv.org/abs/2301.00313) | arxiv | astrophysics: stars | author-year | 72 | 97% | 99% | 90 | 91% → 98% | 100% |
-| [2301.00325](https://arxiv.org/abs/2301.00325) | arxiv | statistics: methodology | numbered | 20 | 100% | 87% | 32 | 50% → 50% | 76% |
+| [2301.00325](https://arxiv.org/abs/2301.00325) | arxiv | statistics: methodology | numbered | 20 | 100% | 95% | 32 | 62% → 72% | 100% |
 | [2301.00440](https://arxiv.org/abs/2301.00440) | arxiv | statistics: applications | author-year | 64 | 75% | 94% | 84 | 0% → 0% | - |
 | [2301.00340](https://arxiv.org/abs/2301.00340) | arxiv | electrical engineering: signal processing | numbered | 38 | 100% | 100% | 85 | 91% → 91% | 99% |
 | [2301.00322](https://arxiv.org/abs/2301.00322) | arxiv | electrical engineering: control | numbered | 20 | 100% | 100% | 31 | 94% → 94% | 100% |
@@ -382,14 +379,14 @@ Per paper:
 | [2301.00556](https://arxiv.org/abs/2301.00556) | arxiv | biology: populations and evolution | author-year | 57 | 100% | 100% | 59 | 100% → 100% | 100% |
 | [PMC10662720](https://pmc.ncbi.nlm.nih.gov/articles/PMC10662720/) | pmc | medicine: general | numbered | 43 | 100% | 100% | 73 | 92% → 92% | 100% |
 | [PMC10740308](https://pmc.ncbi.nlm.nih.gov/articles/PMC10740308/) | pmc | medicine: general | numbered | 93 | 98% | 100% | 125 | 95% → 95% | 100% |
-| [PMC10685916](https://pmc.ncbi.nlm.nih.gov/articles/PMC10685916/) | pmc | medicine: clinical | numbered | 29 | 100% | 100% | 60 | 28% → 28% | 28% |
+| [PMC10685916](https://pmc.ncbi.nlm.nih.gov/articles/PMC10685916/) | pmc | medicine: clinical | numbered | 29 | 100% | 100% | 60 | 43% → 43% | 87% |
 | [PMC11421477](https://pmc.ncbi.nlm.nih.gov/articles/PMC11421477/) | pmc | medicine: clinical | numbered | 39 | 95% | 97% | 52 | 75% → 75% | 100% |
 | [PMC10796145](https://pmc.ncbi.nlm.nih.gov/articles/PMC10796145/) | pmc | biology: life sciences | author-year | 67 | 99% | 100% | 109 | 92% → 93% | 100% |
 | [PMC10686636](https://pmc.ncbi.nlm.nih.gov/articles/PMC10686636/) | pmc | biology: life sciences | numbered | 52 | 100% | 100% | 86 | 100% → 100% | 100% |
 | [PMC10752886](https://pmc.ncbi.nlm.nih.gov/articles/PMC10752886/) | pmc | biology: multidisciplinary | numbered | 56 | 100% | 100% | 103 | 72% → 72% | 100% |
 | [PMC10781271](https://pmc.ncbi.nlm.nih.gov/articles/PMC10781271/) | pmc | engineering: sensors | numbered | 39 | 100% | 98% | 40 | 95% → 100% | 100% |
 | [PMC10731325](https://pmc.ncbi.nlm.nih.gov/articles/PMC10731325/) | pmc | engineering: multidisciplinary | numbered | 67 | 100% | 99% | 93 | 98% → 99% | 100% |
-| [PMC10753567](https://pmc.ncbi.nlm.nih.gov/articles/PMC10753567/) | pmc | chemistry | numbered | 130 | 100% | 99% | 163 | 83% → 83% | 64% |
+| [PMC10753567](https://pmc.ncbi.nlm.nih.gov/articles/PMC10753567/) | pmc | chemistry | numbered | 130 | 100% | 99% | 163 | 94% → 94% | 89% |
 | [PMC10780513](https://pmc.ncbi.nlm.nih.gov/articles/PMC10780513/) | pmc | chemistry | numbered | 115 | 99% | 99% | 152 | 93% → 96% | 100% |
 | [PMC10691920](https://pmc.ncbi.nlm.nih.gov/articles/PMC10691920/) | pmc | environmental science | author-year | 46 | 93% | 100% | 56 | 89% → 89% | 100% |
 | [PMC10720226](https://pmc.ncbi.nlm.nih.gov/articles/PMC10720226/) | pmc | environmental science | numbered | 90 | 100% | 100% | 159 | 99% → 99% | 100% |
@@ -401,7 +398,8 @@ Per paper:
 The misses of 99 further papers from 2024 (the analysis set, [`paper_sets/analysis_set.csv`](paper_sets/analysis_set.csv):
 50 arXiv categories, 49 PMC journals) were classified by [`analyse_misses.py`](../../.claude/skills/improve-extraction/scripts/analyse_misses.py),
 and the most common causes fixed. The fixes were built on the analysis set only; the test set was
-only measured. Each fix is deterministic and links only on an exact match.
+only measured. The one exception is the last fix, found on the dev set. Each fix is deterministic and
+links only on an exact match.
 
 | Fix | Where | Analysis set: citations found | Wrong links | Test set: citations found | Wrong links |
 |---|---|---|---|---|---|
@@ -412,11 +410,12 @@ only measured. Each fix is deterministic and links only on an exact match.
 | **APA author lists**, `(Thomas, Parrott, et al., 2018)`, `(Hawke, Bino, & Kingsford, 2021)`: the names in between must be authors too | `AUTHOR_YEAR_CITATION_PATTERN` | +12 | | | |
 | **Label styles**, `[HH92]`, `[Abh56]`, `[RSR+19]`: the label isn't in the reference's text, so it is rebuilt from GROBID's authors and year (initials, or a single author's surname start, and the year's last two digits); linked when exactly one reference has it. Labels GROBID didn't tag are found in square brackets in the text | `find_label_reference_ids`, `find_label_citation_markers` | +158 | | +39 | |
 | **Two reference lists** (bio-ph: a "References" heading inside the list starts the supplement's, numbered from 1 again): numbered markers stay unlinked, because the list a number refers to isn't known. Gives up 21 right links for 7 wrong ones | `has_second_reference_list` | −21 | −7 | | |
+| **Spaces around the plus in labels**, `[VSP + 17]`, as GROBID writes them in GPT-3 and VAE. No such labels in the other two sets; on the dev set +66 citations and no new wrong link | `LABEL_CITATION_PATTERN` | 0 | 0 | 0 | 0 |
 | **After** | | **7,531** | **34** | **2,168** | **25** |
 
 | | Papers | Ref. precision | Citation recall before → after | Link precision before → after |
 |---|---|---|---|---|
-| Dev set | 24 | 97.5% → 97.5% | 87.7% → 88.4% | 99.9% → 99.9% |
+| Dev set | 24 | 97.5% → 97.5% | 87.7% → 91.0% | 99.9% → 99.9% |
 | **Test set** (held out) | 30 | 98.3% → 98.4% | **83.5% → 86.5%** | **97.1% → 98.8%** |
 | arXiv | 15 | | 76.9% → 81.5% | 99.0% → 99.7% |
 | PubMed Central | 15 | | 88.1% → 89.9% | 96.0% → 98.2% |
@@ -431,7 +430,8 @@ only measured. Each fix is deterministic and links only on an exact match.
 | Label | 3 | | 41.9% → 69.5% | 100% → 100% |
 
 The sentence repair and the duplicate references are part of parsing GROBID's output, so the
-"GROBID" stage now includes them. GROBID's own links on the analysis set: 79.7% recall, 99.0% precision.
+"GROBID" columns in this file include them. Without them, GROBID's own links had 79.7% recall and
+99.0% precision on the analysis set, and 82.2% and 97.1% on the test set.
 
 **Answer-key fix:** in LaTeX, a period right before a citation (`upconversion.\cite{zhou} For`,
 `Refs.~\cite{x}, we`) is moved after it, as the JATS reader already did. Otherwise the reader
@@ -454,6 +454,11 @@ cites before it now counts as wrong (the third wrong link).
 The largest single remaining case is superscript numbers that GROBID tags but never links in a paper
 (bio-ph, 104 markers): there is no GROBID link to learn the numbers from.
 
+**Labels still unlinked in GPT-3** (recall 65%): 76 of the 165 labels found in its text. For 63 of
+them, the reference list prints the label itself (`[KMH + 20] Jared Kaplan, …`), but we only rebuild
+labels from GROBID's authors, and GROBID often put the label into the author names (`Jared Kmh + 20]`,
+`Sam Kaplan`). Matching the label printed in the reference's raw text should link most of these.
+
 ## Failure types (hand-checked)
 
 | Failure | Example | Effect on the verifier |
@@ -464,11 +469,11 @@ The largest single remaining case is superscript numbers that GROBID tags but ne
 | **Missing title** | ResNet: "Maxout networks" stored as `report_type`. ATLAS: 4 `ATLAS Collaboration, Search for …` references with no title. Chain-of-thought: GPT-3's reference (very long author list) | No title to match against the sources. Needs the raw text as fallback |
 | **Citation linked to the wrong reference** | RoBERTa, T5: `Yang et al., 2019` → "**Yang** You" / "**Yang** Liu". Chain-of-thought: `Brown et al., 2020` → Kaplan et al. (Brown is 4th author). 30 links | **Silent**: the claim is checked against the wrong paper. Found by the automatic link check; **corrected by our linker** |
 | **Disambiguated years not linked** | `Peters et al., 2018a`, `Cho et al. (2014a)`, `Radford et al., b` | Citing sentences missing for those references. **Fixed by our linker** (see above) |
-| **Citation labels not recognised** | GPT-3: 167 of 236 citations like `[VSP + 17]` missed | Most citing sentences missing (29% found), **and nothing reports it**: unrecognised markers don't even count as unlinked |
-| **Citations in tables and figures** | 237 of 2,603 citations; Transformer: 18 of 76, 5 references cited only in result tables. GROBID tags none in table cells | No citing sentence; claims made in tables (e.g. scores of other methods) are never checked. **Mostly fixed** by searching table rows and captions (135 links added); citations inside figure images remain |
-| **Citation attached to the next sentence** | Test set, BMJ Open and ACS Omega: `… outcomes.⁷ Nonetheless, …`; GROBID ends the sentence at the period, so citation 7 goes with "Nonetheless, …" (46 links) | **Silent**: the right reference, but the claim checked is the wrong sentence |
+| **Citation labels not recognised** | GPT-3: GROBID misses 168 of 236 citations like `[VSP + 17]` | Most citing sentences missing, **and nothing reports it**: unrecognised markers don't even count as unlinked. **Partly fixed:** labels are found and linked (test set label papers 56% → 86%, GPT-3 29% → 65%); see "Labels still unlinked in GPT-3" |
+| **Citations in tables and figures** | 237 of 2,603 citations; Transformer: 18 of 76, 5 references cited only in result tables. GROBID tags none in table cells | No citing sentence; claims made in tables (e.g. scores of other methods) are never checked. **Mostly fixed** by searching table rows and captions (136 links added); citations inside figure images remain |
+| **Citation attached to the next sentence** | Test set, BMJ Open and ACS Omega: `… outcomes.⁷ Nonetheless, …`; GROBID ends the sentence at the period, so citation 7 goes with "Nonetheless, …" | **Silent**: the right reference, but the claim checked is the wrong sentence. **Mostly fixed** by the sentence repair; 19 wrong links remain in these two papers, some with other causes |
 | **Digits without a Unicode mapping** | Test set, stat.AP: old-style figures (`/two.osf`); every year missing | Nothing linked (0% citation recall), years missing from all references. **Silent** |
-| **Two reference lists in one PDF** | Test set, stat.ME: paper and supplement each numbered from 1 | Numbers resolved in the wrong list |
+| **Two reference lists in one PDF** | Test set, stat.ME: paper and supplement each numbered from 1 | Numbers resolved in the wrong list. **Partly fixed:** numbered markers stay unlinked when a "References" heading separates the lists; without one, nothing detects it |
 | **Same author and year, no letter** | Test set, psychology: two "McElroy et al. (2020)" | GROBID guesses; 4 wrong links |
 | **Hyphens removed inside words** | "co-adaptation" → "coadaptation" | Title matching (REQ-F-05) must remove hyphens and punctuation before comparing |
 
@@ -484,18 +489,18 @@ four extra entries.
 - **Fields:** titles are reliable (97%). Years are mostly right, but the back-reference bug produces
   plausible wrong years. The matcher should not trust GROBID's year alone: check it against the
   raw reference text, or match without the year when the title and authors agree.
-- **Citing sentences:** this is the weak part. GROBID finds 77% of citations, and 1.5% of its links
-  are silently wrong (`Yang et al.` → "Yang You"). Our exact-match linker corrects those and links the
-  markers GROBID left unlinked, and searching table rows and captions finds most citations there:
-  recall 88% with 99.9% precision overall. What remains is mostly label styles like GPT-3's (29%),
-  whose markers GROBID doesn't recognise at all and doesn't report, and citations inside figure images.
+- **Citing sentences:** this is the weak part. On the dev set GROBID finds 77% of citations, and 1.5%
+  of its links are silently wrong (`Yang et al.` → "Yang You"). Our exact-match linker corrects
+  those, links the markers GROBID left unlinked, and finds the ones it left as plain text: 91%
+  recall with 99.9% precision.
 - **Generalisation:** on the held-out test set across fields, reference extraction holds up (97%
-  recall, 98% precision), citation recall is 83.5%, and link precision 97.1%. The drop comes from a
-  failure the dev set didn't have: citations after the period are attached to the next sentence.
+  recall, 98% precision), with 86.5% citation recall and 98.8% link precision. About 1 in 7
+  citations is still missed, so the verifier must report a reference without citing sentences as
+  such, not as unsupported.
 - **Next steps:**
-  - Citation after the period and label styles are fixed (see "Fixes from the miss analysis").
-    What is left is mostly citation text lost from the PDF text, and superscript numbers GROBID
-    never links.
+  - Match labels against the label printed in the reference list (`[KMH + 20] Jared Kaplan, …`), see
+    "Labels still unlinked in GPT-3".
+  - Link superscript numbers when GROBID links none of them in a paper.
   - Report what can't be read: a PDF whose text has no digits, or a paper with no linked citation,
     should be flagged, not silently pass with no citing sentences.
   - Tables: decide how the verifier checks a table citation (a reported number, not a statement),
