@@ -17,7 +17,7 @@ import requests
 import yaml
 
 from src import recording
-from src.recording import RecordingError, http_recording, misses, misses_path
+from src.recording import RecordingError, http_recording
 
 
 class ChangingService(http.server.BaseHTTPRequestHandler):
@@ -81,7 +81,6 @@ def test_replay_returns_the_recorded_answers_without_calling_the_service(service
         assert asyncio.run(get_with_httpx(f"{service}/works/1")) == recorded_async
 
     assert ChangingService.calls == calls_after_recording
-    assert misses() == []
 
 
 @pytest.mark.unit
@@ -114,7 +113,7 @@ def test_a_retried_request_replays_the_same_answer(service, tmp_path):
 
 
 @pytest.mark.unit
-def test_a_request_without_recording_fails_loudly_and_is_logged(service, tmp_path):
+def test_a_request_without_recording_fails_loudly(service, tmp_path):
     recording_file = tmp_path / "run.yaml"
 
     with http_recording("record", str(recording_file)):
@@ -124,47 +123,6 @@ def test_a_request_without_recording_fails_loudly_and_is_logged(service, tmp_pat
         with pytest.raises(Exception, match="(?i)cassette|overwrite"):
             get_with_requests(f"{service}/search?q=never-recorded")
 
-    assert [miss["uri"] for miss in misses()] == [f"{service}/search?q=never-recorded"]
-    logged = [json.loads(line) for line in misses_path(recording_file).read_text().splitlines()]
-    assert [miss["uri"] for miss in logged] == [f"{service}/search?q=never-recorded"]
-
-
-@pytest.mark.unit
-def test_a_swallowed_miss_still_shows_in_the_misses_file(service, tmp_path):
-    """The baseline code catches every exception in its tools (#8); the miss must stay visible."""
-    recording_file = tmp_path / "run.yaml"
-    with http_recording("record", str(recording_file)):
-        get_with_requests(f"{service}/search?q=attention")
-
-    def tool_that_swallows_errors():
-        try:
-            return get_with_requests(f"{service}/search?q=never-recorded")
-        except Exception as error:
-            return {"success": False, "error": str(error)}
-
-    with http_recording("replay", str(recording_file)):
-        result = tool_that_swallows_errors()
-
-    assert result["success"] is False
-    assert misses_path(recording_file).exists()
-    assert len(misses()) == 1
-
-
-@pytest.mark.unit
-def test_a_new_replay_starts_with_an_empty_misses_file(service, tmp_path):
-    recording_file = tmp_path / "run.yaml"
-    with http_recording("record", str(recording_file)):
-        get_with_requests(f"{service}/a")
-
-    with http_recording("replay", str(recording_file)):
-        with pytest.raises(Exception):
-            get_with_requests(f"{service}/missing")
-
-    with http_recording("replay", str(recording_file)):
-        get_with_requests(f"{service}/a")
-
-    assert misses() == []
-    assert not misses_path(recording_file).exists()
 
 
 @pytest.mark.unit

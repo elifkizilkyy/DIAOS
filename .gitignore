@@ -249,5 +249,4 @@ Thumbs.db
 /output/
 /cache/
 # Record and replay (#13): recordings stay out of the repo
-*.misses.jsonl
 recordings/

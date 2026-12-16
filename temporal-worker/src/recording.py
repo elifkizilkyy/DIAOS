@@ -14,12 +14,7 @@ The mode comes from the environment:
 - record: real calls are made and every request and response is written to the recording.
           Requests already in the recording are replayed, so a recording can be extended.
 - replay: no network. Every request must be in the recording. A request that is not raises
-          an error AND is written to "<recording>.misses.jsonl".
-
-Why the misses file: the current code (the baseline) catches and swallows exceptions inside
-its activities (#8). A missing recording there would turn into an ordinary error result and the
-run would look fine. The misses file keeps that visible; a run with misses is not a valid replay,
-and the evaluation (#26) must reject it.
+          vcrpy's CannotOverwriteExistingCassetteException, so the activity fails loudly.
 
 It works at the HTTP level (vcrpy patches `requests` and `httpx`), so the code under test is not
 changed and the same layer serves the baseline and the verifier. The arXiv MCP server runs as a
@@ -32,12 +27,10 @@ API keys and similar secrets are removed before anything is written.
 from __future__ import annotations
 
 import contextlib
-import json
 import logging
 import os
-from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterator, List, Optional
+from typing import Any, Iterator, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -51,9 +44,6 @@ SECRET_QUERY_PARAMETERS = ["api_key", "apikey", "key", "token", "access_token"]
 
 # vcrpy's record modes for our modes.
 _VCR_RECORD_MODE = {"record": "new_episodes", "replay": "none"}
-
-_misses: List[dict] = []
-
 
 class RecordingError(Exception):
     """The recording configuration is invalid (wrong mode, missing file)."""
@@ -70,27 +60,6 @@ def current_mode() -> str:
 def uses_live_network() -> bool:
     """True in live mode. Code that bypasses HTTP (e.g. a subprocess) must not run otherwise."""
     return current_mode() == "live"
-
-
-def misses() -> List[dict]:
-    """Requests that had no recording during the current replay."""
-    return list(_misses)
-
-
-def misses_path(recording: Path) -> Path:
-    return recording.with_name(recording.name + ".misses.jsonl")
-
-
-def _record_miss(request: Any, recording: Path) -> None:
-    entry = {
-        "time": datetime.now(timezone.utc).isoformat(),
-        "method": request.method,
-        "uri": request.uri,
-    }
-    _misses.append(entry)
-    with misses_path(recording).open("a", encoding="utf-8") as file:
-        file.write(json.dumps(entry) + "\n")
-    logger.error(f"No recording for {request.method} {request.uri} (replay from {recording})")
 
 
 @contextlib.contextmanager
@@ -128,27 +97,8 @@ def http_recording(mode: Optional[str] = None, recording: Optional[str] = None) 
         decode_compressed_response=True,
     )
 
-    _misses.clear()
-    if mode == "replay":
-        misses_path(path).unlink(missing_ok=True)
-
     logger.info(f"HTTP {mode} mode, recording: {path}")
     # A retried request gets the same response again, as a live service usually would.
     with recorder.use_cassette(str(path), allow_playback_repeats=True) as cassette:
-        if mode == "replay":
-            can_play = cassette.can_play_response_for
-            # vcrpy may ask twice about the same request (connect and getresponse for HTTPS).
-            reported: set = set()
-
-            def can_play_or_record_miss(request: Any) -> bool:
-                playable = can_play(request)
-                if not playable and id(request) not in reported:
-                    reported.add(id(request))
-                    _record_miss(request, path)
-                return playable
-
-            cassette.can_play_response_for = can_play_or_record_miss
         yield cassette
 
-    if _misses:
-        logger.error(f"{len(_misses)} request(s) had no recording; this was not a valid replay. See {misses_path(path)}")

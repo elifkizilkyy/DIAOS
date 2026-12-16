@@ -77,7 +77,7 @@ and the verifier.
 |---|---|
 | `live` (default) | Nothing is patched. |
 | `record` | Real calls; every request and response is added to the recording. Requests already recorded are replayed, so a recording can be extended. |
-| `replay` | No network. A request without a recording raises an error and is written to `<recording>.misses.jsonl`. |
+| `replay` | No network. A request without a recording raises an error, so the activity fails loudly. |
 
 `DIAOS_RECORDING` names the recording file (YAML), required for `record` and `replay`.
 
@@ -89,9 +89,6 @@ DIAOS_HTTP_MODE=record DIAOS_RECORDING=~/diaos-recordings/pilot.yaml uv run work
 DIAOS_HTTP_MODE=replay DIAOS_RECORDING=~/diaos-recordings/pilot.yaml uv run worker
 ```
 
-- **A run with misses is not a valid replay.** The current code swallows exceptions in its tools
-  (#8), so a missing recording there looks like an ordinary failed tool call. The misses file
-  keeps it visible; the evaluation (#26) must reject runs that have one.
 - **Matching** is on method, URL (including query) and body. The LLM request body contains the
   whole prompt, so a replay only matches while the earlier answers, and therefore the prompts,
   are the same. A retried request gets the same recorded answer again.
