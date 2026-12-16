@@ -10,6 +10,11 @@ from typing import Any, Dict, List
 from temporalio import activity
 
 
+# The LLM model. With an OpenAI-compatible gateway (e.g. RWTH KI:connect, set OPENAI_BASE_URL),
+# this is the name the gateway lists for the model.
+LLM_MODEL = os.getenv("DIAOS_LLM_MODEL", "gpt-4.1-mini")
+
+
 def _get_openai_client():
     """Lazy initialization of OpenAI client to avoid sandbox restrictions."""
     import openai
@@ -47,7 +52,7 @@ Create a detailed research plan for this query. Focus on academic paper discover
 
     openai_client = _get_openai_client()
     response = await openai_client.chat.completions.create(
-        model="gpt-4.1-mini",
+        model=LLM_MODEL,
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt}
@@ -136,7 +141,7 @@ IMPORTANT: Use exact search terms first. Do not assume what the topic is about. 
 
     openai_client = _get_openai_client()
     response = await openai_client.chat.completions.create(
-        model="gpt-4.1-mini",
+        model=LLM_MODEL,
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt}
@@ -177,7 +182,7 @@ Generate a comprehensive research summary based on all the work conducted."""
 
     openai_client = _get_openai_client()
     response = await openai_client.chat.completions.create(
-        model="gpt-4.1-mini",
+        model=LLM_MODEL,
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt}

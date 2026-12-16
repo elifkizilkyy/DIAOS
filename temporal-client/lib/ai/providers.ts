@@ -6,6 +6,10 @@ import {
 } from "ai";
 import { isTestEnvironment } from "../constants";
 
+// The LLM model. With an OpenAI-compatible gateway (e.g. RWTH KI:connect, set OPENAI_BASE_URL),
+// this is the name the gateway lists for the model.
+const llmModel = process.env.DIAOS_LLM_MODEL ?? "gpt-4.1-mini";
+
 export const myProvider = isTestEnvironment
   ? (() => {
       const {
@@ -25,12 +29,12 @@ export const myProvider = isTestEnvironment
     })()
   : customProvider({
       languageModels: {
-        "chat-model": openai("gpt-4.1-mini"),
+        "chat-model": openai(llmModel),
         "chat-model-reasoning": wrapLanguageModel({
-          model: openai("gpt-4.1-mini"),
+          model: openai(llmModel),
           middleware: extractReasoningMiddleware({ tagName: "think" }),
         }),
-        "title-model": openai("gpt-4.1-mini"),
-        "artifact-model": openai("gpt-4.1-mini"),
+        "title-model": openai(llmModel),
+        "artifact-model": openai(llmModel),
       },
     });

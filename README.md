@@ -211,7 +211,9 @@ export default function ChatComponent() {
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `OPENAI_API_KEY` | OpenAI API key (required) | - |
+| `OPENAI_API_KEY` | OpenAI API key, or the key of an OpenAI-compatible gateway (required) | - |
+| `OPENAI_BASE_URL` | Gateway address, e.g. `https://chat.kiconnect.nrw/api/v1` for RWTH KI:connect | OpenAI |
+| `DIAOS_LLM_MODEL` | Model name; with a gateway, the name it lists for the model | gpt-4.1-mini |
 | `TEMPORAL_SERVER_ADDRESS` | Temporal server address | localhost:7233 |
 | `TEMPORAL_NAMESPACE` | Temporal namespace | default |
 | `TEMPORAL_TASK_QUEUE` | Task queue name | research-agent-queue |

@@ -47,7 +47,9 @@ Next.js chat  ──workflow.start(ResearchWorkflow)──▶  Temporal server  
   - The order of steps is chosen by the LLM at runtime. This is why the verifier will be a
     separate fixed-order workflow: runs must be comparable.
 - `activities/`
-  - `llm_activities.py`: OpenAI (`gpt-4.1-mini`) calls in JSON mode.
+  - `llm_activities.py`: LLM calls in JSON mode through the OpenAI SDK. The model is
+    `DIAOS_LLM_MODEL` (default `gpt-4.1-mini`); `OPENAI_BASE_URL` points the SDK at an
+    OpenAI-compatible gateway such as RWTH KI:connect instead of OpenAI.
   - `dynamic_tool_activity.py`: maps a tool name to a handler through an `if/elif` chain with lazy
     imports (to stay out of the workflow sandbox), then runs it.
   - `tool_registry_activities.py`: tool descriptions and validation for the LLM.
