@@ -17,6 +17,7 @@ dependencies = [
     "pydantic>=2.5.0",
     "mcp>=1.0.0",
     "arxiv>=2.1.0",
+    "vcrpy>=9.4",
 ]
 
 [project.optional-dependencies]

@@ -38,6 +38,9 @@ export function ResearchActivityMonitor({
     null
   );
   const [isCompleted, setIsCompleted] = useState(false);
+  const [workflowFailureMessage, setWorkflowFailureMessage] = useState<
+    string | null
+  >(null);
   const [activityLog, setActivityLog] = useState<ActivityLogEntry[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -86,6 +89,9 @@ export function ResearchActivityMonitor({
 
         if (data.completed || data.error) {
           setIsCompleted(true);
+          if (data.failed) {
+            setWorkflowFailureMessage(data.error);
+          }
           setActivityStatus((prev) =>
             prev ? { ...prev, status: "completed" } : null
           );
@@ -279,7 +285,12 @@ export function ResearchActivityMonitor({
                   <span>Live updates</span>
                 </div>
               )}
-              {isCompleted && (
+              {isCompleted && workflowFailureMessage && (
+                <span className="font-medium text-red-400">
+                  ✗ Failed: {workflowFailureMessage}
+                </span>
+              )}
+              {isCompleted && !workflowFailureMessage && (
                 <span className="font-medium text-green-400">✓ Completed</span>
               )}
             </div>

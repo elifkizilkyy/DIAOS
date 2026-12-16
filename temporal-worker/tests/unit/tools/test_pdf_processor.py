@@ -4,6 +4,7 @@ Tests PDF content extraction, section parsing, and text processing.
 """
 
 import pytest
+import requests
 from unittest.mock import patch, Mock
 from src.tools.pdf_processor import (
     process_pdf_content,
@@ -104,16 +105,13 @@ async def test_process_pdf_content_empty_url():
 @pytest.mark.unit
 @pytest.mark.asyncio
 async def test_process_pdf_content_invalid_url():
-    """Test PDF processing with invalid URL."""
+    """A failed download raises, so the Temporal activity fails and its retry policy applies."""
     args = {
         "pdf_url": "https://invalid-url-that-does-not-exist.com/paper.pdf"
     }
-    
-    result = await process_pdf_content(args)
-    
-    assert result["success"] is False
-    assert "error" in result
-    assert result["content"] == {}
+
+    with pytest.raises(requests.exceptions.RequestException):
+        await process_pdf_content(args)
 
 
 @pytest.mark.unit

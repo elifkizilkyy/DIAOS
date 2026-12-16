@@ -131,9 +131,10 @@ ${
         response.documentUpdated = false; // Not saving to database
       }
     } else if (workflowInfo.status.name === "FAILED") {
-      // Workflow failed
+      // Workflow failed (issue #10): pass on the error that failed it, not a generic message
       response.completed = true;
-      response.error = "Workflow execution failed";
+      response.failed = true;
+      response.error = await getWorkflowFailureMessage(workflowHandle);
       response.documentUpdated = false; // Not saving to database
     } else if (workflowInfo.status.name === "RUNNING") {
       // Still running - query workflow for detailed status
@@ -200,5 +201,23 @@ ${
       },
       { status: 500 }
     );
+  }
+}
+
+// The innermost cause holds the original error, e.g. the activity's exception message.
+async function getWorkflowFailureMessage(workflowHandle: {
+  result: () => Promise<unknown>;
+}): Promise<string> {
+  try {
+    await workflowHandle.result();
+    return "Workflow execution failed";
+  } catch (workflowError) {
+    let rootCause = workflowError;
+    while (rootCause instanceof Error && rootCause.cause instanceof Error) {
+      rootCause = rootCause.cause;
+    }
+    return rootCause instanceof Error
+      ? rootCause.message
+      : "Workflow execution failed";
   }
 }

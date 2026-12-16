@@ -252,3 +252,5 @@ Thumbs.db
 experiments/extraction/papers/
 # Miss analyses: regenerated from the papers' saved output, and they quote the papers
 experiments/extraction/miss_analysis/
+# Record and replay (#13): recordings stay out of the repo
+recordings/

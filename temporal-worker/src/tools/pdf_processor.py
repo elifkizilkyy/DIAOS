@@ -36,74 +36,65 @@ async def process_pdf_content(args: Dict[str, Any]) -> Dict[str, Any]:
             "content": {}
         }
     
-    try:
-        # Download PDF
-        response = requests.get(pdf_url, timeout=30)
-        response.raise_for_status()
-        
-        pdf_content = io.BytesIO(response.content)
-        
-        # Extract text using pdfplumber
-        extracted_content = {
-            "full_text": "",
-            "sections": {},
-            "pages": [],
-            "metadata": {}
-        }
-        
-        with pdfplumber.open(pdf_content) as pdf:
-            # Extract metadata if requested
-            if include_metadata and pdf.metadata:
-                extracted_content["metadata"] = {
-                    "title": pdf.metadata.get("Title", ""),
-                    "author": pdf.metadata.get("Author", ""),
-                    "subject": pdf.metadata.get("Subject", ""),
-                    "creator": pdf.metadata.get("Creator", ""),
-                    "pages": len(pdf.pages)
-                }
-            
-            # Extract text from each page
-            full_text = ""
-            for page_num, page in enumerate(pdf.pages):
-                page_text = page.extract_text()
-                if page_text:
-                    full_text += page_text + "\n"
-                    extracted_content["pages"].append({
-                        "page_number": page_num + 1,
-                        "text": page_text,
-                        "char_count": len(page_text)
-                    })
-            
-            extracted_content["full_text"] = full_text
-            
-            # Extract specific sections if requested
-            if target_sections:
-                sections = _extract_paper_sections(full_text, target_sections)
-                extracted_content["sections"] = sections
-            else:
-                # Extract common academic sections
-                common_sections = ["abstract", "introduction", "methodology", "results", "conclusion", "references"]
-                sections = _extract_paper_sections(full_text, common_sections)
-                extracted_content["sections"] = sections
-        
-        return {
-            "success": True,
-            "content": extracted_content,
-            "processing_metadata": {
-                "pdf_url": pdf_url,
-                "file_size": len(response.content),
-                "pages_processed": len(extracted_content["pages"]),
-                "sections_found": len(extracted_content["sections"])
+    # Download PDF
+    response = requests.get(pdf_url, timeout=30)
+    response.raise_for_status()
+    
+    pdf_content = io.BytesIO(response.content)
+    
+    # Extract text using pdfplumber
+    extracted_content = {
+        "full_text": "",
+        "sections": {},
+        "pages": [],
+        "metadata": {}
+    }
+    
+    with pdfplumber.open(pdf_content) as pdf:
+        # Extract metadata if requested
+        if include_metadata and pdf.metadata:
+            extracted_content["metadata"] = {
+                "title": pdf.metadata.get("Title", ""),
+                "author": pdf.metadata.get("Author", ""),
+                "subject": pdf.metadata.get("Subject", ""),
+                "creator": pdf.metadata.get("Creator", ""),
+                "pages": len(pdf.pages)
             }
-        }
         
-    except Exception as e:
-        return {
-            "success": False,
-            "error": f"PDF processing failed: {str(e)}",
-            "content": {},
-            "pdf_url": pdf_url
+        # Extract text from each page
+        full_text = ""
+        for page_num, page in enumerate(pdf.pages):
+            page_text = page.extract_text()
+            if page_text:
+                full_text += page_text + "\n"
+                extracted_content["pages"].append({
+                    "page_number": page_num + 1,
+                    "text": page_text,
+                    "char_count": len(page_text)
+                })
+        
+        extracted_content["full_text"] = full_text
+        
+        # Extract specific sections if requested
+        if target_sections:
+            sections = _extract_paper_sections(full_text, target_sections)
+            extracted_content["sections"] = sections
+        else:
+            # Extract common academic sections
+            common_sections = ["abstract", "introduction", "methodology", "results", "conclusion", "references"]
+            sections = _extract_paper_sections(full_text, common_sections)
+            extracted_content["sections"] = sections
+    
+    return {
+        "success": True,
+        "content": extracted_content,
+        "processing_metadata": {
+            "pdf_url": pdf_url,
+            "file_size": len(response.content),
+            "pages_processed": len(extracted_content["pages"]),
+            "sections_found": len(extracted_content["sections"])
         }
+    }
 
 
 async def extract_paper_sections(args: Dict[str, Any]) -> Dict[str, Any]:
@@ -131,26 +122,18 @@ async def extract_paper_sections(args: Dict[str, Any]) -> Dict[str, Any]:
             "sections": {}
         }
     
-    try:
-        sections = _extract_paper_sections(paper_text, target_sections, strict_matching)
-        
-        return {
-            "success": True,
-            "sections": sections,
-            "extraction_metadata": {
-                "text_length": len(paper_text),
-                "sections_requested": len(target_sections),
-                "sections_found": len(sections),
-                "strict_matching": strict_matching
-            }
+    sections = _extract_paper_sections(paper_text, target_sections, strict_matching)
+    
+    return {
+        "success": True,
+        "sections": sections,
+        "extraction_metadata": {
+            "text_length": len(paper_text),
+            "sections_requested": len(target_sections),
+            "sections_found": len(sections),
+            "strict_matching": strict_matching
         }
-        
-    except Exception as e:
-        return {
-            "success": False,
-            "error": f"Section extraction failed: {str(e)}",
-            "sections": {}
-        }
+    }
 
 
 def _extract_paper_sections(

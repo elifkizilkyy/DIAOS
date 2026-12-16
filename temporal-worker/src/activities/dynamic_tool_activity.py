@@ -9,6 +9,7 @@ import inspect
 from typing import Any, Dict, Callable, Optional
 
 from temporalio import activity
+from temporalio.exceptions import ApplicationError
 
 
 async def _get_tool_handler(tool_name: str) -> Optional[Callable]:
@@ -86,45 +87,30 @@ async def dynamic_tool_activity(tool_name: str, tool_args: Dict[str, Any]) -> Di
     
     activity.logger.info(f"Executing tool: {tool_name} with args: {tool_args}")
     
-    try:
-        # Get tool handler using lazy import
-        handler = await _get_tool_handler(tool_name)
-        
-        if handler is None:
-            raise ValueError(f"Tool '{tool_name}' not found in registry")
-        
-        # Execute tool based on whether it's async or sync
-        if inspect.iscoroutinefunction(handler):
-            result = await handler(tool_args)
-        else:
-            # Run sync function in executor to avoid blocking
-            result = await asyncio.get_event_loop().run_in_executor(
-                None, handler, tool_args
-            )
-        
-        activity.logger.info(f"Tool {tool_name} completed successfully")
-        
-        return {
-            "success": True,
-            "tool_name": tool_name,
-            "result": result,
-            "metadata": {
-                "execution_time": activity.info().current_attempt_scheduled_time,
-                "attempt": activity.info().attempt
-            }
+    # Get tool handler using lazy import
+    handler = await _get_tool_handler(tool_name)
+    
+    if handler is None:
+        # Retrying cannot make an unknown tool appear, so fail without retries.
+        raise ApplicationError(f"Tool '{tool_name}' not found in registry", non_retryable=True)
+    
+    # Execute tool based on whether it's async or sync
+    if inspect.iscoroutinefunction(handler):
+        result = await handler(tool_args)
+    else:
+        # Run sync function in executor to avoid blocking
+        result = await asyncio.get_event_loop().run_in_executor(
+            None, handler, tool_args
+        )
+    
+    activity.logger.info(f"Tool {tool_name} completed successfully")
+    
+    return {
+        "success": True,
+        "tool_name": tool_name,
+        "result": result,
+        "metadata": {
+            "execution_time": activity.info().current_attempt_scheduled_time,
+            "attempt": activity.info().attempt
         }
-        
-    except Exception as e:
-        activity.logger.error(f"Tool {tool_name} failed: {str(e)}")
-        
-        # Don't raise exception, return error result for workflow to handle
-        return {
-            "success": False,
-            "tool_name": tool_name,
-            "error": str(e),
-            "error_type": type(e).__name__,
-            "metadata": {
-                "execution_time": activity.info().current_attempt_scheduled_time,
-                "attempt": activity.info().attempt
-            }
-        }
+    }
