@@ -431,7 +431,7 @@ links only on an exact match.
 
 The sentence repair and the duplicate references are part of parsing GROBID's output, so the
 "GROBID" columns in this file include them. Without them, GROBID's own links had 79.7% recall and
-99.0% precision on the analysis set, and 82.2% and 97.1% on the test set.
+99.0% precision on the analysis set, and 82.3% and 97.2% on the test set.
 
 **Answer-key fix:** in LaTeX, a period right before a citation (`upconversion.\cite{zhou} For`,
 `Refs.~\cite{x}, we`) is moved after it, as the JATS reader already did. Otherwise the reader
