@@ -16,13 +16,11 @@ from temporalio.exceptions import ApplicationError
 # LLM_MODEL is the model name that endpoint lists.
 LLM_MODEL = os.getenv("LLM_MODEL", "gpt-4.1-mini")
 
-# Answer length limits. Models differ a lot in how long they answer (gpt-oss-120b writes much
-# longer plans than gpt-4.1-mini, and its reasoning counts against the limit), so these leave room;
-# a cut-off answer still fails loudly below. The summary needs the most: by then the context holds
-# full paper text (4000 was cut off in a live run, F-007).
-PLAN_MAX_TOKENS = 4000
-NEXT_ACTION_MAX_TOKENS = 2000
-SUMMARY_MAX_TOKENS = 12000
+# Upper limit for every answer. This is a ceiling, not a target: only the tokens actually produced
+# count. Reasoning models such as gpt-oss-120b also spend tokens on thinking, more as the context
+# grows (a full paper after process_pdf), so tight per-call limits were hit one after the other in
+# live runs (F-007). A cut-off answer still fails loudly in _answer_text.
+LLM_MAX_TOKENS = 16000
 
 
 def _answer_text(response: Any, purpose: str, max_tokens: int) -> str:
@@ -83,11 +81,11 @@ Create a detailed research plan for this query. Focus on academic paper discover
             {"role": "user", "content": user_prompt}
         ],
         temperature=0.1,
-        max_tokens=PLAN_MAX_TOKENS,
+        max_tokens=LLM_MAX_TOKENS,
         response_format={"type": "json_object"}
     )
     
-    plan = json.loads(_answer_text(response, "research plan", PLAN_MAX_TOKENS))
+    plan = json.loads(_answer_text(response, "research plan", LLM_MAX_TOKENS))
     
     activity.logger.info("Research plan generated successfully")
     return {
@@ -172,14 +170,14 @@ IMPORTANT: Use exact search terms first. Do not assume what the topic is about. 
             {"role": "user", "content": user_prompt}
         ],
         temperature=0.1,
-        max_tokens=NEXT_ACTION_MAX_TOKENS,
+        max_tokens=LLM_MAX_TOKENS,
         response_format={"type": "json_object"}
     )
     
     # Imported here, like the OpenAI client, to keep pydantic out of the workflow sandbox.
     from src.activities.next_action_schema import parse_next_action
 
-    next_action = parse_next_action(_answer_text(response, "next action", NEXT_ACTION_MAX_TOKENS))
+    next_action = parse_next_action(_answer_text(response, "next action", LLM_MAX_TOKENS))
 
     activity.logger.info(f"Analysis completed: {next_action['action']}")
     return next_action
@@ -213,10 +211,10 @@ Generate a comprehensive research summary based on all the work conducted."""
             {"role": "user", "content": user_prompt}
         ],
         temperature=0.2,
-        max_tokens=SUMMARY_MAX_TOKENS
+        max_tokens=LLM_MAX_TOKENS
     )
     
-    summary = _answer_text(response, "summary", SUMMARY_MAX_TOKENS)
+    summary = _answer_text(response, "summary", LLM_MAX_TOKENS)
     
     return {
         "success": True,
