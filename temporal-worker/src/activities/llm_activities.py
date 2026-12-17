@@ -17,10 +17,12 @@ from temporalio.exceptions import ApplicationError
 LLM_MODEL = os.getenv("LLM_MODEL", "gpt-4.1-mini")
 
 # Answer length limits. Models differ a lot in how long they answer (gpt-oss-120b writes much
-# longer plans than gpt-4.1-mini), so these leave room; a cut-off answer still fails loudly below.
+# longer plans than gpt-4.1-mini, and its reasoning counts against the limit), so these leave room;
+# a cut-off answer still fails loudly below. The summary needs the most: by then the context holds
+# full paper text (4000 was cut off in a live run, F-007).
 PLAN_MAX_TOKENS = 4000
 NEXT_ACTION_MAX_TOKENS = 2000
-SUMMARY_MAX_TOKENS = 4000
+SUMMARY_MAX_TOKENS = 12000
 
 
 def _answer_text(response: Any, purpose: str, max_tokens: int) -> str:

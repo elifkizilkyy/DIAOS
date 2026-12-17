@@ -53,9 +53,13 @@ Runs Temporal shows as FAILED: main 0/6, #37 0/6, #38 0/6, #41 6/6.
 - **Root cause:** `max_tokens=1500` (plan), 800 (next action), 2000 (summary) were sized for
   `gpt-4.1-mini`; `gpt-oss-120b` writes longer plans. The code never checked `finish_reason`, so a
   cut-off answer only surfaced as a JSON error, which is retried.
-- **Fix:** PR for #47: limits raised to 4000/2000/4000; an answer with `finish_reason == "length"`
-  raises a non-retryable `LLMAnswerCutOff` error that names the limit and the model.
+- **Fix:** PR for #47: limits raised (plan 4000, next action 2000, summary 12000); an answer with
+  `finish_reason == "length"` raises a non-retryable `LLMAnswerCutOff` error that names the limit and
+  the model.
 - **Measurement:** attempts on a cut-off plan: 3 (retried JSON error) → 1 (non-retryable, clear reason).
+  Live run `first-run-2` (2026-12-17) got through plan and 9 tool calls, then the summary was cut off
+  at 4000 tokens: it failed after 1 attempt with `LLMAnswerCutOff`, so the check works; the summary
+  limit was then raised to 12000.
 
 ### F-006: Discovered papers are never counted
 - **Scenario:** none of S1–S9; a wrong result on every run, including clean ones
