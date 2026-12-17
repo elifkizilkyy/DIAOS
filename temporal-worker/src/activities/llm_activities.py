@@ -8,11 +8,33 @@ import os
 from typing import Any, Dict, List
 
 from temporalio import activity
+from temporalio.exceptions import ApplicationError
 
 
 # The LLM model. With an OpenAI-compatible gateway (e.g. RWTH KI:connect, set OPENAI_BASE_URL),
 # this is the name the gateway lists for the model.
 LLM_MODEL = os.getenv("DIAOS_LLM_MODEL", "gpt-4.1-mini")
+
+# Answer length limits. Models differ a lot in how long they answer (gpt-oss-120b writes much
+# longer plans than gpt-4.1-mini), so these leave room; a cut-off answer still fails loudly below.
+PLAN_MAX_TOKENS = 4000
+NEXT_ACTION_MAX_TOKENS = 2000
+SUMMARY_MAX_TOKENS = 4000
+
+
+def _answer_text(response: Any, purpose: str, max_tokens: int) -> str:
+    """
+    The text of the LLM's answer. Raises a non-retryable error if the answer was cut off at
+    max_tokens: the JSON would be incomplete, and a retry with the same prompt is cut off again.
+    """
+    choice = response.choices[0]
+    if choice.finish_reason == "length":
+        raise ApplicationError(
+            f"The LLM's {purpose} answer was cut off at the token limit ({max_tokens} tokens, model {LLM_MODEL})",
+            type="LLMAnswerCutOff",
+            non_retryable=True,
+        )
+    return choice.message.content
 
 
 def _get_openai_client():
@@ -58,11 +80,11 @@ Create a detailed research plan for this query. Focus on academic paper discover
             {"role": "user", "content": user_prompt}
         ],
         temperature=0.1,
-        max_tokens=1500,
+        max_tokens=PLAN_MAX_TOKENS,
         response_format={"type": "json_object"}
     )
     
-    plan = json.loads(response.choices[0].message.content)
+    plan = json.loads(_answer_text(response, "research plan", PLAN_MAX_TOKENS))
     
     activity.logger.info("Research plan generated successfully")
     return {
@@ -147,14 +169,14 @@ IMPORTANT: Use exact search terms first. Do not assume what the topic is about. 
             {"role": "user", "content": user_prompt}
         ],
         temperature=0.1,
-        max_tokens=800,
+        max_tokens=NEXT_ACTION_MAX_TOKENS,
         response_format={"type": "json_object"}
     )
     
     # Imported here, like the OpenAI client, to keep pydantic out of the workflow sandbox.
     from src.activities.next_action_schema import parse_next_action
 
-    next_action = parse_next_action(response.choices[0].message.content)
+    next_action = parse_next_action(_answer_text(response, "next action", NEXT_ACTION_MAX_TOKENS))
 
     activity.logger.info(f"Analysis completed: {next_action['action']}")
     return next_action
@@ -188,10 +210,10 @@ Generate a comprehensive research summary based on all the work conducted."""
             {"role": "user", "content": user_prompt}
         ],
         temperature=0.2,
-        max_tokens=2000
+        max_tokens=SUMMARY_MAX_TOKENS
     )
     
-    summary = response.choices[0].message.content
+    summary = _answer_text(response, "summary", SUMMARY_MAX_TOKENS)
     
     return {
         "success": True,

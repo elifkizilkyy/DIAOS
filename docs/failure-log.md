@@ -42,6 +42,21 @@ when the 2 h test limit stopped it; the client sets no workflow timeout, so in r
 Silent or never-ending runs out of 6 fault cases: main 6/6, #37 2/6, #38 1/6, #41 0/6.
 Runs Temporal shows as FAILED: main 0/6, #37 0/6, #38 0/6, #41 6/6.
 
+### F-007: LLM answer cut off at the token limit, retried in vain
+- **Scenario:** S4
+- **Date / found by:** 2026-12-16, Elif (first live run with RWTH KI:connect, `gpt-oss-120b`)
+- **Symptom:** `llm_plan_research` failed three times with `JSONDecodeError: Unterminated string`, each
+  time around character 6000. The run failed visibly (thanks to #37 and #41), but all three attempts
+  were wasted: the same prompt gives the same long answer.
+- **How to reproduce:** live run with `DIAOS_LLM_MODEL=gpt-oss-120b`, query "retrieval-augmented
+  generation for question answering".
+- **Root cause:** `max_tokens=1500` (plan), 800 (next action), 2000 (summary) were sized for
+  `gpt-4.1-mini`; `gpt-oss-120b` writes longer plans. The code never checked `finish_reason`, so a
+  cut-off answer only surfaced as a JSON error, which is retried.
+- **Fix:** PR for #47: limits raised to 4000/2000/4000; an answer with `finish_reason == "length"`
+  raises a non-retryable `LLMAnswerCutOff` error that names the limit and the model.
+- **Measurement:** attempts on a cut-off plan: 3 (retried JSON error) → 1 (non-retryable, clear reason).
+
 ### F-006: Discovered papers are never counted
 - **Scenario:** none of S1–S9; a wrong result on every run, including clean ones
 - **Date / found by:** 2026-12-05, Dellwyn (baseline script)
