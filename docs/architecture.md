@@ -48,8 +48,8 @@ Next.js chat  ──workflow.start(ResearchWorkflow)──▶  Temporal server  
     separate fixed-order workflow: runs must be comparable.
 - `activities/`
   - `llm_activities.py`: LLM calls in JSON mode through the OpenAI SDK. The model is
-    `DIAOS_LLM_MODEL` (default `gpt-4.1-mini`); `OPENAI_BASE_URL` points the SDK at an
-    OpenAI-compatible gateway such as RWTH KI:connect instead of OpenAI.
+    `LLM_MODEL` (default `gpt-4.1-mini`), the key `LLM_API_KEY`, and `LLM_BASE_URL` points the SDK at
+    any endpoint with the OpenAI API (default OpenAI; e.g. RWTH KI:connect, Ollama, vLLM).
   - `dynamic_tool_activity.py`: maps a tool name to a handler through an `if/elif` chain with lazy
     imports (to stay out of the workflow sandbox), then runs it.
   - `tool_registry_activities.py`: tool descriptions and validation for the LLM.

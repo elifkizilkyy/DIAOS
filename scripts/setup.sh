@@ -21,7 +21,7 @@ if [ ! -f .env ]; then
     echo "📝 Creating .env file from template..."
     cp .env.example .env
     echo "⚠️  Please edit .env file with your API key before continuing!"
-    echo "   Required: OPENAI_API_KEY"
+    echo "   Required: LLM_API_KEY"
     exit 1
 fi
 
@@ -30,7 +30,7 @@ if ! grep -q "your_.*_api_key_here" .env; then
     echo "✅ Environment file configured"
 else
     echo "⚠️  Please set your API key in .env file!"
-    echo "   Required: OPENAI_API_KEY"
+    echo "   Required: LLM_API_KEY"
     exit 1
 fi
 

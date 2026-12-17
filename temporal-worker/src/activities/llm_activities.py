@@ -11,9 +11,10 @@ from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
 
-# The LLM model. With an OpenAI-compatible gateway (e.g. RWTH KI:connect, set OPENAI_BASE_URL),
-# this is the name the gateway lists for the model.
-LLM_MODEL = os.getenv("DIAOS_LLM_MODEL", "gpt-4.1-mini")
+# The LLM is reached through the OpenAI API, which OpenAI and most gateways and providers offer
+# (RWTH KI:connect, Ollama, vLLM, ...). LLM_BASE_URL selects the endpoint (default: OpenAI), and
+# LLM_MODEL is the model name that endpoint lists.
+LLM_MODEL = os.getenv("LLM_MODEL", "gpt-4.1-mini")
 
 # Answer length limits. Models differ a lot in how long they answer (gpt-oss-120b writes much
 # longer plans than gpt-4.1-mini), so these leave room; a cut-off answer still fails loudly below.
@@ -40,7 +41,7 @@ def _answer_text(response: Any, purpose: str, max_tokens: int) -> str:
 def _get_openai_client():
     """Lazy initialization of OpenAI client to avoid sandbox restrictions."""
     import openai
-    return openai.AsyncOpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+    return openai.AsyncOpenAI(api_key=os.getenv("LLM_API_KEY"), base_url=os.getenv("LLM_BASE_URL") or None)
 
 
 @activity.defn

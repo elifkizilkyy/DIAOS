@@ -48,7 +48,7 @@ Runs Temporal shows as FAILED: main 0/6, #37 0/6, #38 0/6, #41 6/6.
 - **Symptom:** `llm_plan_research` failed three times with `JSONDecodeError: Unterminated string`, each
   time around character 6000. The run failed visibly (thanks to #37 and #41), but all three attempts
   were wasted: the same prompt gives the same long answer.
-- **How to reproduce:** live run with `DIAOS_LLM_MODEL=gpt-oss-120b`, query "retrieval-augmented
+- **How to reproduce:** live run with `LLM_MODEL=gpt-oss-120b`, query "retrieval-augmented
   generation for question answering".
 - **Root cause:** `max_tokens=1500` (plan), 800 (next action), 2000 (summary) were sized for
   `gpt-4.1-mini`; `gpt-oss-120b` writes longer plans. The code never checked `finish_reason`, so a

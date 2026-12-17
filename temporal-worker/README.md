@@ -140,8 +140,10 @@ The system provides these research tools:
 # ArXiv storage location
 ARXIV_STORAGE_PATH=./arxiv_papers
 
-# OpenAI API key (for LLM activities)
-OPENAI_API_KEY=your_key_here
+# LLM endpoint with the OpenAI API (for LLM activities); LLM_BASE_URL defaults to OpenAI
+LLM_API_KEY=your_key_here
+# LLM_BASE_URL=https://chat.kiconnect.nrw/api/v1
+LLM_MODEL=gpt-4.1-mini
 
 # Temporal server configuration
 TEMPORAL_HOST=localhost:7233

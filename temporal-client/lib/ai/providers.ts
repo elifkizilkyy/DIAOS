@@ -1,4 +1,4 @@
-import { openai } from "@ai-sdk/openai";
+import { createOpenAI } from "@ai-sdk/openai";
 import {
   customProvider,
   extractReasoningMiddleware,
@@ -6,9 +6,14 @@ import {
 } from "ai";
 import { isTestEnvironment } from "../constants";
 
-// The LLM model. With an OpenAI-compatible gateway (e.g. RWTH KI:connect, set OPENAI_BASE_URL),
-// this is the name the gateway lists for the model.
-const llmModel = process.env.DIAOS_LLM_MODEL ?? "gpt-4.1-mini";
+// The LLM is reached through the OpenAI API, which OpenAI and most gateways and providers offer
+// (RWTH KI:connect, Ollama, vLLM, ...). LLM_BASE_URL selects the endpoint (default: OpenAI), and
+// LLM_MODEL is the model name that endpoint lists.
+const openai = createOpenAI({
+  apiKey: process.env.LLM_API_KEY,
+  baseURL: process.env.LLM_BASE_URL || undefined,
+});
+const llmModel = process.env.LLM_MODEL ?? "gpt-4.1-mini";
 
 export const myProvider = isTestEnvironment
   ? (() => {
