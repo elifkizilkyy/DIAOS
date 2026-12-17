@@ -59,13 +59,14 @@ Next.js chat  ──workflow.start(ResearchWorkflow)──▶  Temporal server  
   - `semantic_search.py`: TF-IDF and Jaccard similarity against a built-in sample corpus.
   - `registry.py`: an older registry duplicating `tool_registry_activities.py`.
 - `config/arxiv_config.py`: arXiv/MCP settings.
-- `recording.py`: record and replay of external HTTP calls (see below). `worker.py` runs the
-  worker inside it.
+- `reliability/`: measurement infrastructure, not application code. `recording.py` records and
+  replays external HTTP calls, `faults.py` injects faults (both below). `worker.py` runs the
+  worker inside both.
 
 Adding a tool currently means touching three places: the handler chain in
 `dynamic_tool_activity.py`, the descriptions in `tool_registry_activities.py`, and `registry.py`.
 
-## Record and replay (`recording.py`, #13, REQ-M-03)
+## Record and replay (`reliability/recording.py`, #13, REQ-M-03)
 
 The free APIs and the LLM change and fail on their own, so two live runs are not comparable.
 Every external HTTP response is recorded once and replayed, so the clean run and every fault run
@@ -106,7 +107,7 @@ DIAOS_HTTP_MODE=replay DIAOS_RECORDING=~/diaos-recordings/pilot.yaml uv run work
 - Simulated latency and rate limits for load tests are not part of this layer; they belong to
   fault injection (#14).
 
-## Fault injection (`faults.py`, #14, REQ-M-07)
+## Fault injection (`reliability/faults.py`, #14, REQ-M-07)
 
 Injects the failure scenarios on purpose, so the baseline and every fix are measured under the
 same faults. HTTP faults are injected in the HTTP clients (`requests.Session.send`,
@@ -167,9 +168,9 @@ uv run pytest tests/unit -v          # unit tests for tools
 ./scripts/test.sh                    # unit, integration and coverage modes
 ```
 
-`tests/unit/test_recording.py` covers record and replay against a local HTTP server, so it needs
-no network. There are no workflow-level tests (Temporal test environment) or fault-injection
-tests yet.
+`tests/unit/test_recording.py` and `tests/unit/test_faults.py` cover record and replay and fault
+injection against a local HTTP server, so they need no network. There are no workflow-level tests
+(Temporal test environment) yet.
 
 ## Citation verifier
 

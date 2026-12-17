@@ -4,7 +4,7 @@ S1: crash the worker mid-run and restart it (issue #14, REQ-M-07).
 Starts the worker command, kills it with SIGKILL (no clean shutdown, like a crashed machine)
 after a delay, waits, starts it again, and repeats. The last start keeps running until the
 command ends on its own or you press Ctrl+C. Every crash is appended to the fault log, in the
-same format as the HTTP faults (src/faults.py).
+same format as the HTTP faults (src/reliability/faults.py).
 
 From temporal-worker/, start the workflow (client or Temporal UI) and run:
 

@@ -24,8 +24,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.faults import config_from_dict, fault_injection, load_config  # noqa: E402
-from src.recording import http_recording  # noqa: E402
+from src.reliability.faults import config_from_dict, fault_injection, load_config  # noqa: E402
+from src.reliability.recording import http_recording  # noqa: E402
 
 FAULT_DIR = Path(__file__).resolve().parents[1] / "faults"
 CASES = [

@@ -14,7 +14,7 @@ import httpx
 import pytest
 import requests
 
-from src.faults import (
+from src.reliability.faults import (
     PLACEHOLDER_PDF,
     FaultConfigError,
     config_from_dict,
@@ -272,7 +272,7 @@ def test_a_missing_configuration_file_is_rejected(tmp_path):
 
 @pytest.mark.unit
 def test_faults_work_in_replay_and_are_never_recorded(service, tmp_path):
-    from src.recording import http_recording
+    from src.reliability.recording import http_recording
 
     recording = tmp_path / "run.yaml"
     with http_recording("record", str(recording)), fault_injection(faults({"fault": "http_503", "path": "/b"})):

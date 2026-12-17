@@ -20,9 +20,9 @@ try:
 except ImportError:
     from citation_analyzer import extract_citations  # noqa: F401  (patched in tests)
 try:
-    from src.recording import uses_live_network
+    from src.reliability.recording import uses_live_network
 except ImportError:
-    from recording import uses_live_network
+    from reliability.recording import uses_live_network
 
 
 class ArxivMCPServerClient:
