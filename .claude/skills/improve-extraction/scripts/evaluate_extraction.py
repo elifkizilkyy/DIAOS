@@ -5,14 +5,14 @@ Expects one folder per paper, in the git-ignored experiments/extraction/papers/<
 
     <papers_folder>/<arxiv_id>/paper.pdf
     <papers_folder>/<arxiv_id>/source/      (unpacked arXiv LaTeX source, the answer key)
-or, for a PubMed Central paper (the test set in papers/test/):
+or, for a PubMed Central paper:
     <papers_folder>/<pmcid>/article.xml     (the publisher's JATS XML, the answer key)
 
 Prints one row per paper, then the totals per stage (overall, per source, per citation style), and
 writes, next to each PDF, grobid.tei.xml and grobid_references.json for checking the extracted
 references by hand. Run from the repo root with GROBID running:
 
-    uv run --project temporal-worker python .claude/skills/improve-extraction/scripts/evaluate_extraction.py experiments/extraction/papers/dev
+    uv run --project temporal-worker python .claude/skills/improve-extraction/scripts/evaluate_extraction.py experiments/extraction/papers/test_set
 
 With --reuse-tei, a paper's saved grobid.tei.xml is used instead of calling GROBID: the way to
 measure a change to the parsing or linking in seconds. GROBID's output doesn't change between runs.
@@ -397,7 +397,6 @@ if __name__ == "__main__":
     for paper_folder in paper_folders:
         result_row, counts = evaluate_paper(paper_folder, reuse_tei)
         result_rows.append(result_row)
-        # Papers without a manifest row (the dev set) are arXiv papers of unrecorded style.
         manifest_row = manifest_rows.get(paper_folder.name, {})
         for group in ("all", f"source: {manifest_row.get('source', 'arxiv')}", f"style: {manifest_row.get('citation_style', 'not recorded')}"):
             counts_by_group[group].update(counts)

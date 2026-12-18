@@ -41,6 +41,5 @@ these words, it means exactly this.
 
 | Term | Meaning |
 |---|---|
-| **Dev set** | 24 papers we look at while building the pipeline (`extraction/papers/dev`). |
-| **Analysis set** | 99 papers from 2024 for finding failure patterns (`extraction/papers/analysis`). We may look at their misses. |
-| **Test set** | 30 papers from 2023, held out (`extraction/papers/test`). We only measure on them, never tune on them. |
+| **Test set** | Every paper analysed so far (`extraction/papers/test_set`, 153 papers). A change is kept only if it doesn't make the test set worse. Its `round` column says when each paper joined: 1 the hand-picked **dev set** (24), 2 papers from 2023 (30), 3 papers from 2024 (99). |
+| **Analysis set** | The new papers of the round in progress (`extraction/papers/analysis_set`), whose misses we analyse and fix. Merged into the test set at the end of the round; empty between rounds. |

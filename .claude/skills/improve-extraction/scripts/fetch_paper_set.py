@@ -1,12 +1,15 @@
 """
 Download the papers of a paper set into its git-ignored folder (issue #21):
 
-- test:     paper_sets/test_set.csv into papers/test/ (the held-out test set);
-- analysis: paper_sets/analysis_set.csv into papers/analysis/ (the set for analysing misses).
+- test_set:     paper_sets/test_set.csv into papers/test_set/ (every paper analysed so far);
+- analysis_set: paper_sets/analysis_set.csv into papers/analysis_set/ (the new papers of the round
+                in progress).
+
+The dev papers of round 1 were hand-picked; this script downloads them too.
 
 Only open-access papers:
 
-- arXiv: the PDF and the LaTeX source, unpacked into source/ (the answer key, as for the dev set),
+- arXiv: the PDF and the LaTeX source, unpacked into source/ (the answer key),
   at arXiv's documented rate of one request every 3 seconds;
 - PubMed Central open-access subset: the PDF and the JATS XML as article.xml (the answer key), from
   the PMC open-data bucket on AWS, which serves both for every open-access article. Two papers per
@@ -14,7 +17,7 @@ Only open-access papers:
 
 Papers already downloaded are skipped. Run from the repo root:
 
-    uv run --project temporal-worker python .claude/skills/improve-extraction/scripts/fetch_paper_set.py [test|analysis]
+    uv run --project temporal-worker python .claude/skills/improve-extraction/scripts/fetch_paper_set.py [test_set|analysis_set]
 """
 
 import csv
@@ -31,14 +34,11 @@ import requests
 
 # The data (paper sets, downloaded papers, analyses) lives in the repo, not in the skill.
 EXTRACTION_FOLDER = Path(__file__).resolve().parents[4] / "experiments" / "extraction"
-TEST_SET_MANIFEST = EXTRACTION_FOLDER / "paper_sets" / "test_set.csv"
-TEST_PAPERS_FOLDER = EXTRACTION_FOLDER / "papers" / "test"
 # The manifest and the download folder of each paper set.
 MANIFEST_AND_FOLDER_BY_PAPER_SET = {
-    "test": (TEST_SET_MANIFEST, TEST_PAPERS_FOLDER),
-    "analysis": (EXTRACTION_FOLDER / "paper_sets" / "analysis_set.csv", EXTRACTION_FOLDER / "papers" / "analysis"),
+    paper_set: (EXTRACTION_FOLDER / "paper_sets" / f"{paper_set}.csv", EXTRACTION_FOLDER / "papers" / paper_set)
+    for paper_set in ("test_set", "analysis_set")
 }
-
 
 
 def manifest_rows_by_paper_id() -> dict[str, dict]:
@@ -144,7 +144,7 @@ def download_listed_paper(paper_id: str, source: str, paper_folder: Path) -> Non
 
 
 if __name__ == "__main__":
-    manifest, papers_folder = MANIFEST_AND_FOLDER_BY_PAPER_SET[sys.argv[1] if len(sys.argv) > 1 else "test"]
+    manifest, papers_folder = MANIFEST_AND_FOLDER_BY_PAPER_SET[sys.argv[1] if len(sys.argv) > 1 else "test_set"]
     with manifest.open() as manifest_file:
         for test_paper in csv.DictReader(manifest_file):
             paper_folder = papers_folder / test_paper["paper_id"]

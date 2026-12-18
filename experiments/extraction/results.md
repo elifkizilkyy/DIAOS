@@ -5,12 +5,19 @@ reproduce: see [README.md](README.md). Terms: see the [glossary](../glossary.md)
 
 | Set | Papers | Ref. recall | Ref. precision | Citation recall | Link precision |
 |---|---|---|---|---|---|
-| Dev: ML, vision, NLP, physics (arXiv); the pipeline was built on it | 24 | 99.0% | 97.5% | 91.0% | 99.9% |
-| **Test: across fields, held out** | 30 | **97.3%** | **98.4%** | **86.5%** | **98.8%** |
-| Analysis: across fields, used to find and fix failures | 99 | 97.8% | 97.7% | 86.7% | 99.5% |
+| **Test set: all papers analysed so far** | 153 | **97.9%** | **98%** | **87.4%** | **99.5%** |
+| Round 1, "dev": ML, vision, NLP, physics (arXiv); the pipeline was built on it | 24 | 99.0% | 97.5% | 91.0% | 99.9% |
+| Round 2, "test": 2023, across fields; held out while measured here | 30 | 97.3% | 98.4% | 86.5% | 98.8% |
+| Round 3, "analysis": 2024, across fields; used to find and fix failures | 99 | 97.8% | 97.7% | 86.7% | 99.5% |
 
 These are the numbers of the current pipeline, and so are all tables below. The only older numbers
 are the "before" ones in "Fixes from the miss analysis".
+
+**Paper sets since 2026-12-18:** all three sets above now form one test set
+([`paper_sets/test_set.csv`](paper_sets/test_set.csv); its `round` column says which set a paper came
+from). New papers start in an analysis set and join the test set once their round is done (see the
+[README](README.md)). The sections below still use the old names: "dev set" is round 1, "test set"
+round 2 and "analysis set" round 3.
 
 ## What the columns measure
 
@@ -395,7 +402,7 @@ Per paper:
 
 ## Fixes from the miss analysis
 
-The misses of 99 further papers from 2024 (the analysis set, [`paper_sets/analysis_set.csv`](paper_sets/analysis_set.csv):
+The misses of 99 further papers from 2024 (the analysis set, round 3 in [`paper_sets/test_set.csv`](paper_sets/test_set.csv):
 50 arXiv categories, 49 PMC journals) were classified by [`analyse_misses.py`](../../.claude/skills/improve-extraction/scripts/analyse_misses.py),
 and the most common causes fixed. The fixes were built on the analysis set only; the test set was
 only measured. The one exception is the last fix, found on the dev set. Each fix is deterministic and

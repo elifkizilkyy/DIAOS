@@ -1,31 +1,154 @@
-paper_id,source,field,query,citation_style,license,expected_references,expected_citations
-2301.00898,arxiv,mathematics: combinatorics,math.CO,label,arXiv,32,83
-2301.00398,arxiv,mathematics: probability,math.PR,numbered,arXiv,26,49
-2301.00518,arxiv,mathematics: number theory,math.NT,label,arXiv,22,47
-2301.00387,arxiv,computer science: algorithms,cs.DS,author-year,arXiv,71,53
-2301.00361,arxiv,physics: high-energy theory,hep-th,numbered,arXiv,32,62
-2301.00472,arxiv,physics: condensed matter,cond-mat.str-el,author-year,arXiv,33,39
-2301.00382,arxiv,physics: optics,physics.optics,numbered,arXiv,54,91
-2301.00481,arxiv,astrophysics: galaxies,astro-ph.GA,author-year,arXiv,84,160
-2301.00313,arxiv,astrophysics: stars,astro-ph.SR,author-year,arXiv,72,90
-2301.00325,arxiv,statistics: methodology,stat.ME,numbered,arXiv,20,32
-2301.00440,arxiv,statistics: applications,stat.AP,author-year,arXiv,64,84
-2301.00340,arxiv,electrical engineering: signal processing,eess.SP,numbered,arXiv,38,85
-2301.00322,arxiv,electrical engineering: control,eess.SY,numbered,arXiv,20,31
-2301.01362,arxiv,economics: econometrics,econ.EM,author-year,arXiv,41,60
-2301.00556,arxiv,biology: populations and evolution,q-bio.PE,author-year,arXiv,57,59
-PMC10662720,pmc,medicine: general,PLoS Med,numbered,CC BY,43,73
-PMC10740308,pmc,medicine: general,BMC Med,numbered,CC BY,93,125
-PMC10685916,pmc,medicine: clinical,BMJ Open,numbered,CC BY,29,60
-PMC11421477,pmc,medicine: clinical,Front Med (Lausanne),numbered,CC BY,39,52
-PMC10796145,pmc,biology: life sciences,Elife,author-year,CC BY,67,109
-PMC10686636,pmc,biology: life sciences,PLoS Biol,numbered,CC BY,52,86
-PMC10752886,pmc,biology: multidisciplinary,Nat Commun,numbered,CC BY,56,103
-PMC10781271,pmc,engineering: sensors,Sensors (Basel),numbered,CC BY,39,40
-PMC10731325,pmc,engineering: multidisciplinary,R Soc Open Sci,numbered,CC BY,67,93
-PMC10753567,pmc,chemistry,ACS Omega,numbered,CC BY,130,163
-PMC10780513,pmc,chemistry,Molecules,numbered,CC BY,115,152
-PMC10691920,pmc,environmental science,Environ Int,author-year,CC BY,46,56
-PMC10720226,pmc,environmental science,Environ Health,numbered,CC BY,90,159
-PMC11447965,pmc,psychology,Front Psychol,author-year,CC BY,68,103
-PMC10853416,pmc,neuroscience,Front Hum Neurosci,numbered,CC BY,95,108
+paper_id,source,field,query,citation_style,license,expected_references,expected_citations,round
+1207.7214,arxiv,physics: high-energy experiment,hand-picked,numbered,arXiv,141,182,1
+1301.3781,arxiv,natural language processing,hand-picked,numbered,arXiv,32,68,1
+1312.6114,arxiv,machine learning,hand-picked,label,arXiv,17,24,1
+1406.2661,arxiv,machine learning,hand-picked,numbered,arXiv,31,44,1
+1409.0473,arxiv,natural language processing,hand-picked,author-year,arXiv,29,62,1
+1411.4028,arxiv,physics: quantum computing,hand-picked,numbered,arXiv,5,5,1
+1505.04597,arxiv,computer vision,hand-picked,numbered,arXiv,14,24,1
+1506.02640,arxiv,computer vision,hand-picked,numbered,arXiv,39,74,1
+1512.03385,arxiv,computer vision,hand-picked,numbered,arXiv,50,177,1
+1602.04938,arxiv,machine learning,hand-picked,numbered,arXiv,29,50,1
+1603.02754,arxiv,machine learning,hand-picked,numbered,arXiv,25,45,1
+1608.06993,arxiv,computer vision,hand-picked,numbered,arXiv,43,99,1
+1609.02907,arxiv,machine learning,hand-picked,author-year,arXiv,32,83,1
+1703.06870,arxiv,computer vision,hand-picked,numbered,arXiv,45,155,1
+1706.03762,arxiv,natural language processing,hand-picked,numbered,arXiv,40,76,1
+1810.04805,arxiv,natural language processing,hand-picked,author-year,arXiv,56,100,1
+1907.11692,arxiv,natural language processing,hand-picked,author-year,arXiv,51,110,1
+1910.10683,arxiv,natural language processing,hand-picked,author-year,arXiv,133,285,1
+2005.11401,arxiv,natural language processing,hand-picked,numbered,arXiv,68,130,1
+2005.14165,arxiv,natural language processing,hand-picked,label,arXiv,144,236,1
+2010.11929,arxiv,computer vision,hand-picked,author-year,arXiv,58,100,1
+2106.09685,arxiv,machine learning,hand-picked,author-year,arXiv,62,139,1
+2201.11903,arxiv,natural language processing,hand-picked,author-year,arXiv,86,151,1
+2203.02155,arxiv,natural language processing,hand-picked,author-year,arXiv,91,184,1
+2301.00898,arxiv,mathematics: combinatorics,math.CO,label,arXiv,32,83,2
+2301.00398,arxiv,mathematics: probability,math.PR,numbered,arXiv,26,49,2
+2301.00518,arxiv,mathematics: number theory,math.NT,label,arXiv,22,47,2
+2301.00387,arxiv,computer science: algorithms,cs.DS,author-year,arXiv,71,53,2
+2301.00361,arxiv,physics: high-energy theory,hep-th,numbered,arXiv,32,62,2
+2301.00472,arxiv,physics: condensed matter,cond-mat.str-el,author-year,arXiv,33,39,2
+2301.00382,arxiv,physics: optics,physics.optics,numbered,arXiv,54,91,2
+2301.00481,arxiv,astrophysics: galaxies,astro-ph.GA,author-year,arXiv,84,160,2
+2301.00313,arxiv,astrophysics: stars,astro-ph.SR,author-year,arXiv,72,90,2
+2301.00325,arxiv,statistics: methodology,stat.ME,numbered,arXiv,20,32,2
+2301.00440,arxiv,statistics: applications,stat.AP,author-year,arXiv,64,84,2
+2301.00340,arxiv,electrical engineering: signal processing,eess.SP,numbered,arXiv,38,85,2
+2301.00322,arxiv,electrical engineering: control,eess.SY,numbered,arXiv,20,31,2
+2301.01362,arxiv,economics: econometrics,econ.EM,author-year,arXiv,41,60,2
+2301.00556,arxiv,biology: populations and evolution,q-bio.PE,author-year,arXiv,57,59,2
+PMC10662720,pmc,medicine: general,PLoS Med,numbered,CC BY,43,73,2
+PMC10740308,pmc,medicine: general,BMC Med,numbered,CC BY,93,125,2
+PMC10685916,pmc,medicine: clinical,BMJ Open,numbered,CC BY,29,60,2
+PMC11421477,pmc,medicine: clinical,Front Med (Lausanne),numbered,CC BY,39,52,2
+PMC10796145,pmc,biology: life sciences,Elife,author-year,CC BY,67,109,2
+PMC10686636,pmc,biology: life sciences,PLoS Biol,numbered,CC BY,52,86,2
+PMC10752886,pmc,biology: multidisciplinary,Nat Commun,numbered,CC BY,56,103,2
+PMC10781271,pmc,engineering: sensors,Sensors (Basel),numbered,CC BY,39,40,2
+PMC10731325,pmc,engineering: multidisciplinary,R Soc Open Sci,numbered,CC BY,67,93,2
+PMC10753567,pmc,chemistry,ACS Omega,numbered,CC BY,130,163,2
+PMC10780513,pmc,chemistry,Molecules,numbered,CC BY,115,152,2
+PMC10691920,pmc,environmental science,Environ Int,author-year,CC BY,46,56,2
+PMC10720226,pmc,environmental science,Environ Health,numbered,CC BY,90,159,2
+PMC11447965,pmc,psychology,Front Psychol,author-year,CC BY,68,103,2
+PMC10853416,pmc,neuroscience,Front Hum Neurosci,numbered,CC BY,95,108,2
+2401.00615,arxiv,mathematics: algebraic geometry,math.AG,label,arXiv,98,356,3
+2401.00621,arxiv,mathematics: analysis of PDEs,math.AP,numbered,arXiv,35,39,3
+2401.00657,arxiv,mathematics: optimization and control,math.OC,author-year,arXiv,33,52,3
+2401.00709,arxiv,mathematics: differential geometry,math.DG,numbered,arXiv,35,125,3
+2401.00810,arxiv,mathematics: geometric topology,math.GT,numbered,arXiv,26,38,3
+2401.00704,arxiv,mathematics: representation theory,math.RT,label,arXiv,52,166,3
+2401.00656,arxiv,mathematics: numerical analysis,math.NA,numbered,arXiv,41,70,3
+2401.00635,arxiv,physics: quantum physics,quant-ph,author-year,arXiv,45,82,3
+2401.00686,arxiv,physics: general relativity,gr-qc,numbered,arXiv,104,130,3
+2401.00913,arxiv,physics: nuclear theory,nucl-th,author-year,arXiv,91,132,3
+2401.02553,arxiv,physics: nuclear experiment,nucl-ex,numbered,arXiv,33,39,3
+2401.00619,arxiv,physics: high-energy phenomenology,hep-ph,author-year,arXiv,48,58,3
+2401.00918,arxiv,physics: high-energy experiment,hep-ex,numbered,arXiv,74,100,3
+2401.01182,arxiv,physics: lattice,hep-lat,author-year,arXiv,137,191,3
+2401.00674,arxiv,physics: materials science,cond-mat.mtrl-sci,author-year,arXiv,70,92,3
+2401.01188,arxiv,physics: soft condensed matter,cond-mat.soft,author-year,arXiv,52,60,3
+2401.00822,arxiv,physics: statistical mechanics,cond-mat.stat-mech,author-year,arXiv,101,130,3
+2401.01111,arxiv,physics: mesoscale and nanoscale,cond-mat.mes-hall,numbered,arXiv,35,56,3
+2401.00769,arxiv,physics: fluid dynamics,physics.flu-dyn,author-year,arXiv,60,113,3
+2401.01463,arxiv,physics: chemical physics,physics.chem-ph,author-year,arXiv,94,137,3
+2401.01271,arxiv,physics: biological physics,physics.bio-ph,author-year,arXiv,100,192,3
+2401.01067,arxiv,physics: plasma physics,physics.plasm-ph,numbered,arXiv,57,67,3
+2401.04125,arxiv,physics: atmospheric and oceanic,physics.ao-ph,numbered,arXiv,58,74,3
+2401.01171,arxiv,physics: physics and society,physics.soc-ph,numbered,arXiv,27,30,3
+2401.05616,arxiv,physics: chaotic dynamics,nlin.CD,numbered,arXiv,60,96,3
+2401.00914,arxiv,astrophysics: cosmology,astro-ph.CO,author-year,arXiv,28,34,3
+2401.00727,arxiv,astrophysics: high-energy,astro-ph.HE,author-year,arXiv,40,79,3
+2401.00715,arxiv,astrophysics: planets,astro-ph.EP,author-year,arXiv,63,146,3
+2401.00846,arxiv,astrophysics: instrumentation,astro-ph.IM,author-year,arXiv,63,80,3
+2401.00642,arxiv,computer science: language,cs.CL,author-year,arXiv,21,21,3
+2401.00616,arxiv,computer science: vision,cs.CV,numbered,arXiv,54,237,3
+2401.00632,arxiv,computer science: security,cs.CR,numbered,arXiv,38,62,3
+2401.00650,arxiv,computer science: software engineering,cs.SE,numbered,arXiv,58,98,3
+2401.04122,arxiv,computer science: human-computer interaction,cs.HC,author-year,arXiv,37,43,3
+2401.00678,arxiv,computer science: robotics,cs.RO,numbered,arXiv,72,99,3
+2401.00659,arxiv,computer science: databases,cs.DB,author-year,arXiv,76,138,3
+2401.00622,arxiv,computer science: machine learning,cs.LG,author-year,arXiv,35,49,3
+2401.00631,arxiv,computer science: networking,cs.NI,numbered,arXiv,20,30,3
+2401.01217,arxiv,computer science: distributed computing,cs.DC,numbered,arXiv,30,42,3
+2401.01257,arxiv,computer science: programming languages,cs.PL,author-year,arXiv,35,43,3
+2401.01884,arxiv,computer science: logic,cs.LO,numbered,arXiv,89,121,3
+2401.00692,arxiv,electrical engineering: image and video,eess.IV,author-year,arXiv,80,122,3
+2401.00813,arxiv,electrical engineering: audio and speech,eess.AS,label,arXiv,21,51,3
+2401.05430,arxiv,finance: statistical finance,q-fin.ST,numbered,arXiv,29,55,3
+2401.07728,arxiv,finance: risk management,q-fin.RM,author-year,arXiv,32,102,3
+2401.01383,arxiv,biology: neurons and cognition,q-bio.NC,author-year,arXiv,54,70,3
+2401.01059,arxiv,biology: quantitative methods,q-bio.QM,numbered,arXiv,92,131,3
+2401.00691,arxiv,statistics: machine learning,stat.ML,author-year,arXiv,33,98,3
+2401.00749,arxiv,statistics: computation,stat.CO,author-year,arXiv,34,77,3
+2401.03740,arxiv,economics: general,econ.GN,author-year,arXiv,33,46,3
+PMC11687908,pmc,multidisciplinary,PLoS One,numbered,CC BY,36,55,3
+PMC11688508,pmc,multidisciplinary,Sci Rep,numbered,CC BY,36,38,3
+PMC11661439,pmc,multidisciplinary,Sci Adv,author-year,CC BY,98,139,3
+PMC11631348,pmc,multidisciplinary,PNAS Nexus,numbered,CC BY,80,145,3
+PMC11674246,pmc,multidisciplinary,PeerJ,author-year,CC BY,91,103,3
+PMC11700298,pmc,multidisciplinary,Heliyon,numbered,CC BY,62,80,3
+PMC11586918,pmc,multidisciplinary,Wellcome Open Res,numbered,CC BY,31,44,3
+PMC11721982,pmc,medicine: clinical,J Clin Med,numbered,CC BY,30,64,3
+PMC11654275,pmc,medicine: clinical trials,Trials,numbered,CC BY,37,59,3
+PMC11720093,pmc,medicine: diagnostics,Diagnostics (Basel),numbered,CC BY,20,53,3
+PMC12018438,pmc,medicine: cardiology,Front Cardiovasc Med,numbered,CC BY,49,50,3
+PMC12088964,pmc,medicine: endocrinology,Front Endocrinol (Lausanne),numbered,CC BY,49,64,3
+PMC11720234,pmc,medicine: oncology,Cancers (Basel),numbered,CC BY,52,58,3
+PMC11949782,pmc,medicine: oncology,Front Oncol,numbered,CC BY,42,51,3
+PMC11687160,pmc,medicine: psychiatry,BMC Psychiatry,numbered,CC BY,40,43,3
+PMC11687067,pmc,medicine: infectious diseases,BMC Infect Dis,numbered,CC BY,35,52,3
+PMC11709269,pmc,medicine: tropical diseases,PLoS Negl Trop Dis,numbered,CC BY,76,197,3
+PMC11668005,pmc,medicine: malaria,Malar J,numbered,CC BY,23,24,3
+PMC11652839,pmc,medicine: translational,EBioMedicine,author-year,CC BY,58,86,3
+PMC11724214,pmc,medicine: digital health,J Med Internet Res,numbered,CC BY,33,36,3
+PMC11684102,pmc,public health,BMC Public Health,numbered,CC BY,56,65,3
+PMC11764865,pmc,public health,Int J Environ Res Public Health,numbered,CC BY,66,111,3
+PMC11959276,pmc,immunology,Front Immunol,numbered,CC BY,76,119,3
+PMC11769401,pmc,virology,Viruses,numbered,CC BY,42,45,3
+PMC12078293,pmc,microbiology,Front Microbiol,author-year,CC BY,26,31,3
+PMC11684322,pmc,microbiology,Microbiome,numbered,CC BY,69,100,3
+PMC11762709,pmc,microbiology,Antibiotics (Basel),numbered,CC BY,80,107,3
+PMC11723607,pmc,microbiology,PLoS Pathog,numbered,CC BY,52,75,3
+PMC11723350,pmc,nutrition,Nutrients,numbered,CC BY,44,76,3
+PMC11720472,pmc,food science,Foods,numbered,CC BY,28,39,3
+PMC12965704,pmc,neuroscience,Front Neurosci,author-year,CC BY,103,117,3
+PMC11847574,pmc,biology: cell biology,Cell Rep,numbered,CC BY,99,206,3
+PMC11719701,pmc,biology: molecular biology,Int J Mol Sci,numbered,CC BY,62,78,3
+PMC11642953,pmc,biology: genetics,PLoS Genet,numbered,CC BY,57,97,3
+PMC11610197,pmc,biology: genomics,Genome Biol,numbered,CC BY,54,71,3
+PMC11662930,pmc,biology: nucleic acids,Nucleic Acids Res,numbered,CC BY,77,140,3
+PMC11723642,pmc,biology: computational,PLoS Comput Biol,numbered,CC BY,97,98,3
+PMC11660965,pmc,biology: bioinformatics,BMC Bioinformatics,numbered,CC BY,71,75,3
+PMC11666785,pmc,biology: multidisciplinary,Commun Biol,numbered,CC BY,61,75,3
+PMC12365788,pmc,biology: evolution,Proc Biol Sci,numbered,CC BY,105,183,3
+PMC11666990,pmc,ecology,Ecol Evol,numbered,CC BY,68,138,3
+PMC12172022,pmc,plant science,Front Plant Sci,author-year,CC BY,48,57,3
+PMC11722820,pmc,plant science,Plants (Basel),numbered,CC BY,26,42,3
+PMC11718778,pmc,animal science,Animals (Basel),numbered,CC BY,34,76,3
+PMC11721969,pmc,engineering: materials,Materials (Basel),numbered,CC BY,31,39,3
+PMC11723069,pmc,engineering: polymers,Polymers (Basel),numbered,CC BY,56,61,3
+PMC11722851,pmc,engineering: nanomaterials,Nanomaterials (Basel),numbered,CC BY,69,112,3
+PMC11767510,pmc,engineering: microsystems,Micromachines (Basel),numbered,CC BY,28,45,3
+PMC11762132,pmc,engineering: bioengineering,Bioengineering (Basel),numbered,CC BY,46,71,3

@@ -1,13 +1,10 @@
 """
-Select a paper set: open-access papers across fields, each with a machine-readable answer key
-(issue #21). Run once per set; it downloads each paper while checking it and writes the set's
-manifest. To get the same papers again later, use fetch_paper_set.py, which reads the manifest.
+Select the analysis set of a new round: open-access papers across fields, each with a
+machine-readable answer key (issue #21). It downloads each paper into papers/analysis_set/ while
+checking it, and writes paper_sets/analysis_set.csv. To get the same papers again later, use
+fetch_paper_set.py, which reads the manifest.
 
-- test:     30 papers from 2023, the held-out test set (paper_sets/test_set.csv, papers/test/);
-- analysis: 100 papers from 2024 across broader fields, for analysing misses (paper_sets/analysis_set.csv,
-            papers/analysis/).
-
-One query per stratum (field), in the set's year; the first candidate that passes the checks is taken:
+One query per stratum (field), in the given publication year; the first candidate that passes the checks is taken:
 
 - arXiv (LaTeX source as answer key): 20-150 `\\bibitem`s and at least one `\\cite`. For the strata
   marked `prefer_label_style`, a paper whose references use labels like `[VSP+17]` is taken first,
@@ -15,9 +12,10 @@ One query per stratum (field), in the set's year; the first candidate that passe
 - PubMed Central open-access subset (JATS XML as answer key): CC BY or CC0, not retracted, 20-150
   references and at least 20 tagged citations.
 
-Papers of the dev set (papers/dev/) and of the other sets are never taken again. Run from the repo root:
+Papers already in the test set are never taken again. Run from the repo root, with a year whose
+papers haven't been analysed yet (rounds so far: 2023, 2024):
 
-    uv run --project temporal-worker python .claude/skills/improve-extraction/scripts/select_paper_set.py [test|analysis]
+    uv run --project temporal-worker python .claude/skills/improve-extraction/scripts/select_paper_set.py 2025
 """
 
 import csv
@@ -33,7 +31,6 @@ from count_bbl_references import read_bibitem_texts
 from count_latex_citations import count_citations_by_key, find_main_files
 from fetch_paper_set import (
     ARXIV_SECONDS_BETWEEN_REQUESTS,
-    EXTRACTION_FOLDER,
     HTTP_HEADERS,
     MANIFEST_AND_FOLDER_BY_PAPER_SET,
     REQUEST_TIMEOUT_SECONDS,
@@ -64,41 +61,7 @@ class Stratum:
     prefer_label_style: bool = False
 
 
-TEST_SET_STRATA = [
-    Stratum("mathematics: combinatorics", "arxiv", "math.CO", prefer_label_style=True),
-    Stratum("mathematics: probability", "arxiv", "math.PR", prefer_label_style=True),
-    Stratum("mathematics: number theory", "arxiv", "math.NT", prefer_label_style=True),
-    Stratum("computer science: algorithms", "arxiv", "cs.DS", prefer_label_style=True),
-    Stratum("physics: high-energy theory", "arxiv", "hep-th"),
-    Stratum("physics: condensed matter", "arxiv", "cond-mat.str-el"),
-    Stratum("physics: optics", "arxiv", "physics.optics"),
-    Stratum("astrophysics: galaxies", "arxiv", "astro-ph.GA"),
-    Stratum("astrophysics: stars", "arxiv", "astro-ph.SR"),
-    Stratum("statistics: methodology", "arxiv", "stat.ME"),
-    Stratum("statistics: applications", "arxiv", "stat.AP"),
-    Stratum("electrical engineering: signal processing", "arxiv", "eess.SP"),
-    Stratum("electrical engineering: control", "arxiv", "eess.SY"),
-    Stratum("economics: econometrics", "arxiv", "econ.EM"),
-    Stratum("biology: populations and evolution", "arxiv", "q-bio.PE"),
-    Stratum("medicine: general", "pmc", "PLoS Med"),
-    Stratum("medicine: general", "pmc", "BMC Med"),
-    Stratum("medicine: clinical", "pmc", "BMJ Open"),
-    Stratum("medicine: clinical", "pmc", "Front Med (Lausanne)"),
-    Stratum("biology: life sciences", "pmc", "Elife"),
-    Stratum("biology: life sciences", "pmc", "PLoS Biol"),
-    Stratum("biology: multidisciplinary", "pmc", "Nat Commun"),
-    Stratum("engineering: sensors", "pmc", "Sensors (Basel)"),
-    Stratum("engineering: multidisciplinary", "pmc", "R Soc Open Sci"),
-    Stratum("chemistry", "pmc", "ACS Omega"),
-    Stratum("chemistry", "pmc", "Molecules"),
-    Stratum("environmental science", "pmc", "Environ Int"),
-    Stratum("environmental science", "pmc", "Environ Health"),
-    Stratum("psychology", "pmc", "Front Psychol"),
-    Stratum("neuroscience", "pmc", "Front Hum Neurosci"),
-]
-
-# Broader than the test set: other arXiv categories and other journals, no preference for a style.
-ANALYSIS_SET_STRATA = [
+STRATA = [
     Stratum("mathematics: algebraic geometry", "arxiv", "math.AG"),
     Stratum("mathematics: analysis of PDEs", "arxiv", "math.AP"),
     Stratum("mathematics: optimization and control", "arxiv", "math.OC"),
@@ -202,18 +165,8 @@ ANALYSIS_SET_STRATA = [
 ]
 
 
-@dataclass
-class PaperSet:
-    publication_year: int
-    manifest: Path
-    papers_folder: Path
-    strata: list[Stratum]
-
-
-PAPER_SETS = {
-    "test": PaperSet(2023, *MANIFEST_AND_FOLDER_BY_PAPER_SET["test"], TEST_SET_STRATA),  # after every dev paper
-    "analysis": PaperSet(2024, *MANIFEST_AND_FOLDER_BY_PAPER_SET["analysis"], ANALYSIS_SET_STRATA),
-}
+ANALYSIS_SET_MANIFEST, ANALYSIS_PAPERS_FOLDER = MANIFEST_AND_FOLDER_BY_PAPER_SET["analysis_set"]
+TEST_SET_MANIFEST, _ = MANIFEST_AND_FOLDER_BY_PAPER_SET["test_set"]
 
 
 def arxiv_candidates(category: str, publication_year: int) -> list[str]:
@@ -315,17 +268,17 @@ def check_pmc_paper(pmcid: str, paper_folder: Path) -> dict | None:
     }
 
 
-def select_paper(stratum: Stratum, paper_set: PaperSet, already_selected_ids: set[str]) -> dict:
+def select_paper(stratum: Stratum, publication_year: int, already_selected_ids: set[str]) -> dict:
     """Download candidates until one passes; delete the folders of those that don't."""
     if stratum.source == "arxiv":
-        candidate_ids = arxiv_candidates(stratum.query, paper_set.publication_year)
+        candidate_ids = arxiv_candidates(stratum.query, publication_year)
     else:
-        candidate_ids = europe_pmc_candidates(stratum.query, paper_set.publication_year)
+        candidate_ids = europe_pmc_candidates(stratum.query, publication_year)
     first_valid_row = None
     for candidate_id in candidate_ids:
         if candidate_id in already_selected_ids:
             continue
-        paper_folder = paper_set.papers_folder / candidate_id
+        paper_folder = ANALYSIS_PAPERS_FOLDER / candidate_id
         if stratum.source == "arxiv":
             download_arxiv_paper(candidate_id, paper_folder)
             checked_row = check_arxiv_paper(paper_folder)
@@ -343,7 +296,7 @@ def select_paper(stratum: Stratum, paper_set: PaperSet, already_selected_ids: se
         }
         if not stratum.prefer_label_style or row["citation_style"] == "label":
             if first_valid_row:
-                shutil.rmtree(paper_set.papers_folder / first_valid_row["paper_id"], ignore_errors=True)
+                shutil.rmtree(ANALYSIS_PAPERS_FOLDER / first_valid_row["paper_id"], ignore_errors=True)
             return row
         if first_valid_row is None:
             first_valid_row = row
@@ -356,34 +309,29 @@ def select_paper(stratum: Stratum, paper_set: PaperSet, already_selected_ids: se
 
 def write_manifest(manifest_rows: list[dict], manifest: Path) -> None:
     with manifest.open("w", newline="") as manifest_file:
-        manifest_writer = csv.DictWriter(manifest_file, fieldnames=list(manifest_rows[0]))
+        manifest_writer = csv.DictWriter(manifest_file, fieldnames=list(manifest_rows[0]), lineterminator="\n")
         manifest_writer.writeheader()
         manifest_writer.writerows(manifest_rows)
 
 
-def ids_in_other_sets(paper_set: PaperSet) -> set[str]:
-    """The dev papers and the papers of every other set's manifest, so no paper is in two sets."""
-    taken_ids = {folder.name for folder in (EXTRACTION_FOLDER / "papers" / "dev").iterdir()}
-    for other_set in PAPER_SETS.values():
-        if other_set is not paper_set and other_set.manifest.exists():
-            taken_ids |= {row["paper_id"] for row in csv.DictReader(other_set.manifest.open())}
-    return taken_ids
+def ids_in_test_set() -> set[str]:
+    return {row["paper_id"] for row in csv.DictReader(TEST_SET_MANIFEST.open())}
 
 
 if __name__ == "__main__":
     # Resumable: the manifest is written after every stratum, and strata already in it are skipped.
-    paper_set = PAPER_SETS[sys.argv[1] if len(sys.argv) > 1 else "test"]
-    paper_set.papers_folder.mkdir(exist_ok=True)
-    manifest_rows = list(csv.DictReader(paper_set.manifest.open())) if paper_set.manifest.exists() else []
-    for stratum in paper_set.strata:
+    publication_year = int(sys.argv[1])
+    ANALYSIS_PAPERS_FOLDER.mkdir(exist_ok=True)
+    manifest_rows = list(csv.DictReader(ANALYSIS_SET_MANIFEST.open()))
+    for stratum in STRATA:
         if stratum.query in {row["query"] for row in manifest_rows}:
             continue
-        already_selected_ids = {row["paper_id"] for row in manifest_rows} | ids_in_other_sets(paper_set)
+        already_selected_ids = {row["paper_id"] for row in manifest_rows} | ids_in_test_set()
         try:
-            selected_row = select_paper(stratum, paper_set, already_selected_ids)
+            selected_row = select_paper(stratum, publication_year, already_selected_ids)
         except RuntimeError as no_paper_error:
             print(f"SKIPPED: {no_paper_error}", flush=True)  # e.g. a journal name Europe PMC doesn't know
             continue
         print(selected_row, flush=True)
         manifest_rows.append(selected_row)
-        write_manifest(manifest_rows, paper_set.manifest)
+        write_manifest(manifest_rows, ANALYSIS_SET_MANIFEST)

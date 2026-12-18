@@ -45,7 +45,7 @@ its supplement each with a reference list).
 
 Writes miss_analysis/<set>.json (git-ignored) and prints the totals. Run from the repo root:
 
-    uv run --project temporal-worker python .claude/skills/improve-extraction/scripts/analyse_misses.py experiments/extraction/papers/analysis
+    uv run --project temporal-worker python .claude/skills/improve-extraction/scripts/analyse_misses.py experiments/extraction/papers/analysis_set
 """
 
 import json
@@ -263,7 +263,7 @@ def analyse_paper(paper_folder: Path, manifest_row: dict) -> dict:
     return {
         "paper_id": paper_folder.name,
         "source": manifest_row.get("source", "arxiv"),
-        "field": manifest_row.get("field", "dev set"),
+        "field": manifest_row.get("field", ""),
         "citation_style": manifest_row.get("citation_style", ""),
         "expected_citations": expected_citation_count,
         "found_citations": found_citation_count,
