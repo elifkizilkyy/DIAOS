@@ -42,6 +42,40 @@ when the 2 h test limit stopped it; the client sets no workflow timeout, so in r
 Silent or never-ending runs out of 6 fault cases: main 6/6, #37 2/6, #38 1/6, #41 0/6.
 Runs Temporal shows as FAILED: main 0/6, #37 0/6, #38 0/6, #41 6/6.
 
+### F-009: A tool's error result counts as a successful activity
+- **Scenario:** S6 (paper not available); the same pattern as F-001, for errors that are returned
+  instead of raised
+- **Date / found by:** 2026-12-17, Elif (live run `first-run-2`, RWTH KI:connect, `gpt-oss-120b`)
+- **Symptom:** `arxiv_read_paper` returned `{"success": false, "error": "Paper 2406.14891 not found
+  locally"}`, and `dynamic_tool_activity` completed with `"success": true` around it. Temporal saw a
+  successful activity, so nothing was retried or reported; only the LLM noticed and switched to
+  `process_pdf`. A run where the LLM does not notice would continue as if the paper had been read.
+- **How to reproduce:** live run, query "retrieval-augmented generation for question answering";
+  the LLM chooses `arxiv_download_paper` and then `arxiv_read_paper` (Temporal history of
+  `first-run-2`, events 58-89).
+- **Root cause:** #37 made tools that *raise* fail the activity. The arXiv tools in
+  `src/tools/arxiv_client_mcp.py` (`arxiv_read_paper`, `arxiv_download_paper`, others) still *return*
+  `{"success": false, ...}`, and `dynamic_tool_activity` does not look at the tool's `success` field.
+- **Fix:** open
+- **Measurement:** activities completed as successful although the tool failed, in `first-run-2`: 1
+  (`arxiv_read_paper`)
+
+### F-008: arXiv download reports success without a file
+- **Scenario:** S6
+- **Date / found by:** 2026-12-17, Elif (live run `first-run-2`, RWTH KI:connect, `gpt-oss-120b`)
+- **Symptom:** `arxiv_download_paper` for 2406.14891 returned `"success": true, "status": "downloaded"`
+  with `local_path`, `file_size` and `metadata_path` all `null`, after under a second. No file existed:
+  the next step, `arxiv_read_paper`, found nothing (F-009). The run looked successful.
+- **How to reproduce:** as F-009 (Temporal history of `first-run-2`, events 58-60).
+- **Root cause:** in `arxiv_download_paper` (`src/tools/arxiv_client_mcp.py`), the MCP branch returns
+  `"success": True` no matter what the MCP server answered, and fills a missing status with
+  `"downloaded"`. Why the server's answer had no file is not confirmed yet; likely it reports a
+  conversion still in progress, or stores the paper under a different name than the `<id>.pdf` that
+  `arxiv_read_paper` looks for. (Without MCP, the same function writes a fake PDF instead; the known
+  S6 problem from `CLAUDE.md`.)
+- **Fix:** open
+- **Measurement:** downloads reported as successful without a file, in `first-run-2`: 1 of 1
+
 ### F-007: LLM answer cut off at the token limit, retried in vain
 - **Scenario:** S4
 - **Date / found by:** 2026-12-16, Elif (first live run with RWTH KI:connect, `gpt-oss-120b`)
