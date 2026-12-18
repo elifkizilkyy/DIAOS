@@ -101,3 +101,38 @@ async def test_llm_api_error_during_planning_raises_instead_of_returning_fallbac
     with patch("src.activities.llm_activities._get_openai_client", return_value=openai_client):
         with pytest.raises(TimeoutError):
             await ActivityEnvironment().run(llm_plan_research, "attention mechanisms")
+
+
+def openai_client_cut_off(response_text: str) -> Mock:
+    """An OpenAI client stub whose answer stopped at the token limit."""
+    client = openai_client_returning(response_text)
+    client.chat.completions.create.return_value.choices[0].finish_reason = "length"
+    return client
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+@pytest.mark.parametrize("activity_call", [
+    lambda: ActivityEnvironment().run(llm_plan_research, "attention mechanisms"),
+    lambda: ActivityEnvironment().run(llm_analyze, {"query": "attention", "iteration": 0}, ["arxiv_search_papers"]),
+    lambda: ActivityEnvironment().run(llm_analyze, {"query": "attention", "iteration": 1}, [], "summarize"),
+], ids=["plan", "next_action", "summary"])
+async def test_an_answer_cut_off_at_the_token_limit_fails_without_retries(activity_call):
+    with patch("src.activities.llm_activities._get_openai_client", return_value=openai_client_cut_off('{"plan": "a long pl')):
+        with pytest.raises(ApplicationError) as raised_error:
+            await activity_call()
+
+    assert raised_error.value.non_retryable
+    assert raised_error.value.type == "LLMAnswerCutOff"
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_a_complete_plan_is_returned():
+    client = openai_client_returning('{"key_concepts": ["retrieval"]}')
+    client.chat.completions.create.return_value.choices[0].finish_reason = "stop"
+
+    with patch("src.activities.llm_activities._get_openai_client", return_value=client):
+        result = await ActivityEnvironment().run(llm_plan_research, "retrieval-augmented generation")
+
+    assert result["plan"] == {"key_concepts": ["retrieval"]}
