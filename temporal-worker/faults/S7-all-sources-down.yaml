@@ -1,0 +1,4 @@
+# S7: every literature source is down. The LLM still works.
+seed: 1
+rules:
+  - {scenario: S7, fault: http_503, hosts: [export.arxiv.org, arxiv.org, api.openalex.org, api.crossref.org, dblp.org]}

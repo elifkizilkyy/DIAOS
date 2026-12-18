@@ -48,7 +48,9 @@ Next.js chat  ──workflow.start(ResearchWorkflow)──▶  Temporal server  
   - The order of steps is chosen by the LLM at runtime. This is why the verifier will be a
     separate fixed-order workflow: runs must be comparable.
 - `activities/`
-  - `llm_activities.py`: OpenAI (`gpt-4.1-mini`) calls in JSON mode.
+  - `llm_activities.py`: LLM calls in JSON mode through the OpenAI SDK. The model is
+    `LLM_MODEL` (default `gpt-4.1-mini`), the key `LLM_API_KEY`, and `LLM_BASE_URL` points the SDK at
+    any endpoint with the OpenAI API (default OpenAI; e.g. RWTH KI:connect, Ollama, vLLM).
   - `dynamic_tool_activity.py`: maps a tool name to a handler through an `if/elif` chain with lazy
     imports (to stay out of the workflow sandbox), then runs it.
   - `tool_registry_activities.py`: tool descriptions and validation for the LLM.
@@ -75,13 +77,14 @@ Next.js chat  ──workflow.start(ResearchWorkflow)──▶  Temporal server  
     activity's retries see it.
   - **Measured and improved** with the `improve-extraction` skill (`.claude/skills/`). The numbers
     are in `experiments/extraction/results.md`.
-- `recording.py`: record and replay of external HTTP calls (see below). `worker.py` runs the
-  worker inside it.
+- `reliability/`: measurement infrastructure, not application code. `recording.py` records and
+  replays external HTTP calls, `faults.py` injects faults (both below). `worker.py` runs the
+  worker inside both.
 
 Adding a tool currently means touching three places: the handler chain in
 `dynamic_tool_activity.py`, the descriptions in `tool_registry_activities.py`, and `registry.py`.
 
-## Record and replay (`recording.py`, #13, REQ-M-03)
+## Record and replay (`reliability/recording.py`, #13, REQ-M-03)
 
 The free APIs and the LLM change and fail on their own, so two live runs are not comparable.
 Every external HTTP response is recorded once and replayed, so the clean run and every fault run
@@ -122,6 +125,46 @@ DIAOS_HTTP_MODE=replay DIAOS_RECORDING=~/diaos-recordings/pilot.yaml uv run work
 - Simulated latency and rate limits for load tests are not part of this layer; they belong to
   fault injection (#14).
 
+## Fault injection (`reliability/faults.py`, #14, REQ-M-07)
+
+Injects the failure scenarios on purpose, so the baseline and every fix are measured under the
+same faults. HTTP faults are injected in the HTTP clients (`requests.Session.send`,
+`httpx.Client.send`, `httpx.AsyncClient.send`), so the code under test is not changed. They sit
+above the recording layer: the same configuration works in live, record and replay mode, and an
+injected fault is never written to a recording. `worker.py` runs the worker inside both.
+
+| Fault | Scenario | What happens |
+|---|---|---|
+| `http_500`, `http_502`, `http_503`, `http_429` | S2, S7 | Error answer without calling the service (`429` with `Retry-After`). |
+| `timeout`, `connection_error` | S2, S7 | The HTTP client's own exception is raised, without waiting. |
+| `empty_result` | S3 | Real answer, but JSON lists emptied and Atom `<entry>` elements removed. |
+| `truncated_body` | S3 | Real answer cut off (`fraction` kept). |
+| `llm_truncated_json`, `llm_wrong_schema` | S4 | The LLM's message content cut in half, or replaced by JSON of the wrong shape. |
+| `placeholder_pdf` | S6 | A downloaded PDF replaced by placeholder content. |
+| worker crash (`scripts/crash_worker.py`) | S1 | The worker is killed with SIGKILL mid-run and restarted. |
+
+`DIAOS_FAULTS` names a configuration (YAML or JSON file, or inline JSON); not set means no
+faults. Each rule picks a fault, the hosts and path it applies to, a `rate`, and optionally
+`after` (skip the first matches) and `max`. One file per scenario is in `temporal-worker/faults/`.
+
+```bash
+cd temporal-worker
+DIAOS_HTTP_MODE=replay DIAOS_RECORDING=~/diaos-recordings/pilot.yaml \
+  DIAOS_FAULTS=faults/S7-all-sources-down.yaml DIAOS_FAULT_LOG=~/diaos-runs/s7.jsonl uv run worker
+# S1, combinable with the above
+uv run python scripts/crash_worker.py --after 20 --times 2 -- uv run worker
+```
+
+- **Reproducible.** Whether a request gets a fault is decided by a hash of the `seed`, the rule
+  and the request (method, URL, body, and how often it was seen before), not by call order. Two
+  runs with the same seed and the same requests get the same faults, also with concurrent calls.
+- **Audited.** Every injected fault (and every S1 crash) is logged as a warning and appended to
+  `DIAOS_FAULT_LOG` (JSONL: time, scenario, fault, request). The evaluation (#26) reads it to
+  check that a fault run got the faults it was meant to.
+- **Not covered here:** S5 (the model wrongly reports a match) is a property of the verifier and
+  is measured on the test set, not injected. S8 (overload) and S9 (cached failures) need the
+  verifier's parallel runs and cache, and come with #30 and #19.
+
 ## Known reliability problems (the "before" state; measure these first, then fix)
 
 | Problem | Where | Effect | Scenario |
@@ -143,9 +186,9 @@ uv run pytest tests/unit -v          # unit tests for tools
 ./scripts/test.sh                    # unit, integration and coverage modes
 ```
 
-`tests/unit/test_recording.py` covers record and replay against a local HTTP server, so it needs
-no network. There are no workflow-level tests (Temporal test environment) or fault-injection
-tests yet.
+`tests/unit/test_recording.py` and `tests/unit/test_faults.py` cover record and replay and fault
+injection against a local HTTP server, so they need no network. There are no workflow-level tests
+(Temporal test environment) yet.
 
 ## Citation verifier
 

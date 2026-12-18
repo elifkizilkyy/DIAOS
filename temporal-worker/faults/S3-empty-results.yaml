@@ -1,0 +1,4 @@
+# S3: half of the source answers come back empty (no entries), the other half are not touched.
+seed: 1
+rules:
+  - {scenario: S3, fault: empty_result, rate: 0.5, hosts: [export.arxiv.org, api.openalex.org, api.crossref.org, dblp.org]}

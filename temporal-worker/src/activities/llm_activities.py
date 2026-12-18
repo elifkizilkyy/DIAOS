@@ -8,12 +8,40 @@ import os
 from typing import Any, Dict, List
 
 from temporalio import activity
+from temporalio.exceptions import ApplicationError
+
+
+# The LLM is reached through the OpenAI API, which OpenAI and most gateways and providers offer
+# (RWTH KI:connect, Ollama, vLLM, ...). LLM_BASE_URL selects the endpoint (default: OpenAI), and
+# LLM_MODEL is the model name that endpoint lists.
+LLM_MODEL = os.getenv("LLM_MODEL", "gpt-4.1-mini")
+
+# Upper limit for every answer. This is a ceiling, not a target: only the tokens actually produced
+# count. Reasoning models such as gpt-oss-120b also spend tokens on thinking, more as the context
+# grows (a full paper after process_pdf), so tight per-call limits were hit one after the other in
+# live runs (F-007). A cut-off answer still fails loudly in _answer_text.
+LLM_MAX_TOKENS = 16000
+
+
+def _answer_text(response: Any, purpose: str, max_tokens: int) -> str:
+    """
+    The text of the LLM's answer. Raises a non-retryable error if the answer was cut off at
+    max_tokens: the JSON would be incomplete, and a retry with the same prompt is cut off again.
+    """
+    choice = response.choices[0]
+    if choice.finish_reason == "length":
+        raise ApplicationError(
+            f"The LLM's {purpose} answer was cut off at the token limit ({max_tokens} tokens, model {LLM_MODEL})",
+            type="LLMAnswerCutOff",
+            non_retryable=True,
+        )
+    return choice.message.content
 
 
 def _get_openai_client():
     """Lazy initialization of OpenAI client to avoid sandbox restrictions."""
     import openai
-    return openai.AsyncOpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+    return openai.AsyncOpenAI(api_key=os.getenv("LLM_API_KEY"), base_url=os.getenv("LLM_BASE_URL") or None)
 
 
 @activity.defn
@@ -47,17 +75,17 @@ Create a detailed research plan for this query. Focus on academic paper discover
 
     openai_client = _get_openai_client()
     response = await openai_client.chat.completions.create(
-        model="gpt-4.1-mini",
+        model=LLM_MODEL,
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt}
         ],
         temperature=0.1,
-        max_tokens=1500,
+        max_tokens=LLM_MAX_TOKENS,
         response_format={"type": "json_object"}
     )
     
-    plan = json.loads(response.choices[0].message.content)
+    plan = json.loads(_answer_text(response, "research plan", LLM_MAX_TOKENS))
     
     activity.logger.info("Research plan generated successfully")
     return {
@@ -136,20 +164,20 @@ IMPORTANT: Use exact search terms first. Do not assume what the topic is about. 
 
     openai_client = _get_openai_client()
     response = await openai_client.chat.completions.create(
-        model="gpt-4.1-mini",
+        model=LLM_MODEL,
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt}
         ],
         temperature=0.1,
-        max_tokens=800,
+        max_tokens=LLM_MAX_TOKENS,
         response_format={"type": "json_object"}
     )
     
     # Imported here, like the OpenAI client, to keep pydantic out of the workflow sandbox.
     from src.activities.next_action_schema import parse_next_action
 
-    next_action = parse_next_action(response.choices[0].message.content)
+    next_action = parse_next_action(_answer_text(response, "next action", LLM_MAX_TOKENS))
 
     activity.logger.info(f"Analysis completed: {next_action['action']}")
     return next_action
@@ -177,16 +205,16 @@ Generate a comprehensive research summary based on all the work conducted."""
 
     openai_client = _get_openai_client()
     response = await openai_client.chat.completions.create(
-        model="gpt-4.1-mini",
+        model=LLM_MODEL,
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt}
         ],
         temperature=0.2,
-        max_tokens=2000
+        max_tokens=LLM_MAX_TOKENS
     )
     
-    summary = response.choices[0].message.content
+    summary = _answer_text(response, "summary", LLM_MAX_TOKENS)
     
     return {
         "success": True,

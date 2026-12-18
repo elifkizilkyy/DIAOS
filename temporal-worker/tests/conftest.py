@@ -176,7 +176,7 @@ def test_environment_info():
     return {
         "has_internet": True,  # Assume internet access for API tests
         "arxiv_api_available": True,
-        "openai_api_key": os.getenv("OPENAI_API_KEY") is not None,
+        "llm_api_key": os.getenv("LLM_API_KEY") is not None,
         "test_mode": "real_api"  # vs "mocked"
     }
 
@@ -251,10 +251,10 @@ def pytest_runtest_setup(item):
         if not os.getenv("ALLOW_ARXIV_TESTS", "true").lower() == "true":
             pytest.skip("arXiv API tests disabled")
     
-    # Skip OpenAI tests if no API key
+    # Skip LLM tests if no API key
     if item.get_closest_marker("openai"):
-        if not os.getenv("OPENAI_API_KEY"):
-            pytest.skip("OpenAI API key not available")
+        if not os.getenv("LLM_API_KEY"):
+            pytest.skip("LLM API key not available")
     
     # Skip temporal tests if no temporal server
     if item.get_closest_marker("temporal"):
