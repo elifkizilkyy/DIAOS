@@ -16,8 +16,8 @@ import pytest
 import requests
 import yaml
 
-from src import recording
-from src.recording import RecordingError, http_recording
+from src.reliability import recording
+from src.reliability.recording import RecordingError, http_recording
 
 
 class ChangingService(http.server.BaseHTTPRequestHandler):

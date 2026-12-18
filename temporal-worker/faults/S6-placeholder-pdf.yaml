@@ -1,0 +1,4 @@
+# S6: downloaded PDFs replaced by placeholder content, like the old arXiv fallback's fake PDF.
+seed: 1
+rules:
+  - {scenario: S6, fault: placeholder_pdf, hosts: [arxiv.org, export.arxiv.org], path: "/pdf/*"}
