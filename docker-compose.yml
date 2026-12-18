@@ -66,6 +66,15 @@ services:
       temporal:
         condition: service_healthy
 
+  # GROBID: PDF to TEI XML (references, sentences, citation markers) for src/extraction/.
+  # Pinned to the version and CRF models measured in experiments/extraction/results.md.
+  grobid:
+    container_name: research-agent-grobid
+    image: grobid/grobid:0.9.1-crf
+    ports:
+      - "8070:8070"
+    mem_limit: 4g
+
   # Python Temporal Worker
   temporal-worker:
     container_name: research-agent-worker
@@ -79,6 +88,7 @@ services:
       - LLM_API_KEY=${LLM_API_KEY}
       - LLM_BASE_URL=${LLM_BASE_URL:-}
       - LLM_MODEL=${LLM_MODEL:-gpt-4.1-mini}
+      - GROBID_URL=http://grobid:8070
     depends_on:
       temporal:
         condition: service_healthy
