@@ -24,6 +24,7 @@ from src.workflows.research_workflow import ResearchWorkflow  # noqa: E402
 # Import activities
 from src.activities.dynamic_tool_activity import dynamic_tool_activity  # noqa: E402
 from src.activities.llm_activities import llm_analyze, llm_plan_research  # noqa: E402
+from src.activities.lookup_activities import crossref_lookup_doi, crossref_search  # noqa: E402
 from src.activities.tool_registry_activities import get_available_tools, get_tool_descriptions, validate_tool_usage  # noqa: E402
 from src.reliability.faults import fault_injection  # noqa: E402
 from src.reliability.recording import http_recording  # noqa: E402
@@ -64,12 +65,14 @@ async def main() -> None:
                 get_available_tools,
                 get_tool_descriptions,
                 validate_tool_usage,
+                crossref_lookup_doi,
+                crossref_search,
             ],
         )
         
         logger.info("Worker started successfully")
         logger.info("Available workflows: ResearchWorkflow")
-        logger.info("Available activities: dynamic_tool_activity, llm_analyze, llm_plan_research, registry activities")
+        logger.info("Available activities: dynamic_tool_activity, llm_analyze, llm_plan_research, registry activities, Crossref lookup")
         
         # Run worker. External HTTP calls are recorded or replayed when DIAOS_HTTP_MODE says so
         # (issue #13); in the default live mode nothing changes.

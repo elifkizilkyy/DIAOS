@@ -36,7 +36,8 @@ Next.js chat  ──workflow.start(ResearchWorkflow)──▶  Temporal server  
 
 ## Worker (`temporal-worker/src/`)
 
-- `worker.py`: connects to Temporal and registers `ResearchWorkflow` plus six activities.
+- `worker.py`: connects to Temporal and registers `ResearchWorkflow` plus eight activities
+  (six for the research workflow, two Crossref lookups).
   Anything new must be registered here.
 - `workflows/research_workflow.py`, `ResearchWorkflow` is an LLM-driven loop:
   1. `llm_plan_research`: the LLM makes a research plan.
@@ -77,6 +78,26 @@ Next.js chat  ──workflow.start(ResearchWorkflow)──▶  Temporal server  
     activity's retries see it.
   - **Measured and improved** with the `improve-extraction` skill (`.claude/skills/`). The numbers
     are in `experiments/extraction/results.md`.
+- `lookup/`: reference lookup in the literature sources (issue #15). Not called by a workflow yet;
+  the verifier workflow (#27) will.
+  - `models.py`: the interface agreed in #15 between extraction/matching and the source clients:
+    `ReferenceQuery` in, `SourceOutcome` per source and question out, with `SourceRecord`
+    candidates that keep the source's own record as `raw` (the evidence, REQ-F-08).
+  - Each outcome is `answered` (records, or `[]` for "the source knows no such paper"), `failed`
+    (the source could not answer after all retries) or `skipped` (not asked, with the reason).
+    Only `answered` with `[]` is evidence for `not_found`; `failed` leads to `could_not_verify`.
+  - Clients raise `SourceError` with a fixed `error_type`: `timeout`, `rate_limited`,
+    `server_error`, `unreachable` and `bad_response` are retried; `bad_request` is not.
+  - `crossref.py`: DOI lookup (`/works/{doi}`; a 404 is an answer with no records) and search
+    with the reference as printed (`query.bibliographic`, top 5). A search that reports results
+    but delivers no items is `bad_response`, not "none found" (an emptied answer, S3).
+    `CONTACT_EMAIL` puts the requests in Crossref's polite pool (10/s for DOIs, 3/s for searches,
+    3 at a time; without it 5/s and 1/s, one at a time).
+  - `activities/lookup_activities.py`: `crossref_lookup_doi` and `crossref_search`, one question
+    each. They turn `SourceError` into Temporal errors (`type` = the error type, `non_retryable`
+    for `bad_request`, a 429's `Retry-After` as the next retry delay) and define Crossref's retry
+    policy and timeout for the workflow to use. arXiv DOIs (`10.48550/...`) are skipped: they are
+    DataCite DOIs, not in Crossref.
 - `reliability/`: measurement infrastructure, not application code. `recording.py` records and
   replays external HTTP calls, `faults.py` injects faults (both below). `worker.py` runs the
   worker inside both.
