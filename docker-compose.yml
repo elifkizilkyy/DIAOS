@@ -90,6 +90,7 @@ services:
       - LLM_MODEL=${LLM_MODEL:-gpt-4.1-mini}
       - GROBID_URL=http://grobid:8070
       - CONTACT_EMAIL=${CONTACT_EMAIL:-}
+      - OPENALEX_API_KEY=${OPENALEX_API_KEY:-}
     depends_on:
       temporal:
         condition: service_healthy

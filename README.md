@@ -215,6 +215,7 @@ export default function ChatComponent() {
 | `LLM_BASE_URL` | Endpoint with the OpenAI API, e.g. `https://chat.kiconnect.nrw/api/v1` for RWTH KI:connect | OpenAI |
 | `LLM_MODEL` | Model name, as the endpoint lists it | gpt-4.1-mini |
 | `CONTACT_EMAIL` | Contact address sent to Crossref, for its faster polite pool | - |
+| `OPENALEX_API_KEY` | Free OpenAlex key: $1 a day of searches instead of $0.10 | - |
 | `TEMPORAL_SERVER_ADDRESS` | Temporal server address | localhost:7233 |
 | `TEMPORAL_NAMESPACE` | Temporal namespace | default |
 | `TEMPORAL_TASK_QUEUE` | Task queue name | research-agent-queue |

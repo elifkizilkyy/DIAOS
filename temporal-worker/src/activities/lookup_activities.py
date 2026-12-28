@@ -20,12 +20,25 @@ from temporalio.exceptions import ApplicationError
 
 from src.lookup.crossref import CrossrefClient
 from src.lookup.errors import SourceError
+from src.lookup.openalex import OpenAlexClient
 from src.lookup.models import ReferenceQuery, SourceOutcome, normalise_doi
 
 # Per source: how long one attempt may take, and how often to retry. Crossref allows 3 searches
 # per second in the polite pool, so retries start after 1 s and back off.
 CROSSREF_START_TO_CLOSE = timedelta(seconds=30)
 CROSSREF_RETRY_POLICY = RetryPolicy(
+    initial_interval=timedelta(seconds=1),
+    backoff_coefficient=2.0,
+    maximum_interval=timedelta(seconds=30),
+    maximum_attempts=4,
+    non_retryable_error_types=["bad_request"],
+)
+
+
+# OpenAlex allows 30 requests/s with a key; a spent daily budget also answers 429, and its
+# retries then end in a failed outcome (could_not_verify), not in a wrong "none found".
+OPENALEX_START_TO_CLOSE = timedelta(seconds=30)
+OPENALEX_RETRY_POLICY = RetryPolicy(
     initial_interval=timedelta(seconds=1),
     backoff_coefficient=2.0,
     maximum_interval=timedelta(seconds=30),
@@ -71,3 +84,33 @@ async def crossref_search(query: ReferenceQuery) -> SourceOutcome:
     except SourceError as error:
         raise _temporal_error(error) from error
     return SourceOutcome(source="crossref", query=f"bibliographic:{text}", status="answered", records=records)
+
+
+@activity.defn
+async def openalex_lookup_id(query: ReferenceQuery) -> SourceOutcome:
+    """Ask OpenAlex for the reference's best identifier: DOI, else arXiv ID, else PMID."""
+    for id_kind, value in (("doi", normalise_doi(query.doi)), ("arxiv", query.arxiv_id), ("pmid", query.pmid)):
+        if value:
+            break
+    else:
+        return SourceOutcome(source="openalex", query="id:", status="skipped", error="no DOI, arXiv ID or PMID")
+    activity.logger.info(f"OpenAlex {id_kind} lookup for {query.reference_id}: {value}")
+    try:
+        records = await OpenAlexClient().lookup(id_kind, value)
+    except SourceError as error:
+        raise _temporal_error(error) from error
+    return SourceOutcome(source="openalex", query=f"{id_kind}:{value}", status="answered", records=records)
+
+
+@activity.defn
+async def openalex_search(query: ReferenceQuery) -> SourceOutcome:
+    """Search OpenAlex by title; without a title, by the reference as printed."""
+    text = " ".join((query.title or "").split()) or " ".join(query.raw_text.split())
+    if not text:
+        return SourceOutcome(source="openalex", query="search:", status="skipped", error="no title or reference text")
+    activity.logger.info(f"OpenAlex search for {query.reference_id}")
+    try:
+        records = await OpenAlexClient().search(text)
+    except SourceError as error:
+        raise _temporal_error(error) from error
+    return SourceOutcome(source="openalex", query=f"search:{text}", status="answered", records=records)

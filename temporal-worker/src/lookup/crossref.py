@@ -20,9 +20,8 @@ import logging
 import os
 from typing import Any
 
-import httpx
-
-from .errors import SourceError, retry_after_from_header
+from .errors import SourceError
+from .http import get_json
 from .models import SourceRecord, normalise_doi
 
 logger = logging.getLogger(__name__)
@@ -73,27 +72,9 @@ class CrossrefClient:
         if self.contact_email:
             params = {**params, "mailto": self.contact_email}
         headers = {"User-Agent": "DIAOS citation verifier" + (f" (mailto:{self.contact_email})" if self.contact_email else "")}
-        try:
-            async with httpx.AsyncClient(timeout=self.timeout, headers=headers) as client:
-                response = await client.get(self.base_url + path, params=params)
-        except httpx.TimeoutException as error:
-            raise SourceError("crossref", "timeout", f"timed out: {error}") from error
-        except httpx.TransportError as error:
-            raise SourceError("crossref", "unreachable", f"could not connect: {error}") from error
-
-        status = response.status_code
-        if status == 404 and not_found_is_empty:
+        body = await get_json("crossref", self.base_url + path, params, headers, self.timeout, not_found_is_empty)
+        if body is None:
             return None
-        if status == 429:
-            raise SourceError("crossref", "rate_limited", "rate limited (429)", retry_after_from_header(response.headers.get("Retry-After")))
-        if status >= 500:
-            raise SourceError("crossref", "server_error", f"server error ({status})")
-        if status >= 400:
-            raise SourceError("crossref", "bad_request", f"request refused ({status}): {response.text[:200]}")
-        try:
-            body = response.json()
-        except ValueError as error:
-            raise SourceError("crossref", "bad_response", f"answer is not valid JSON ({len(response.content)} bytes)") from error
         if not isinstance(body, dict) or body.get("status") != "ok" or "message" not in body:
             raise SourceError("crossref", "bad_response", "answer has no 'ok' message")
         return body["message"]
