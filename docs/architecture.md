@@ -36,8 +36,8 @@ Next.js chat  ──workflow.start(ResearchWorkflow)──▶  Temporal server  
 
 ## Worker (`temporal-worker/src/`)
 
-- `worker.py`: connects to Temporal and registers `ResearchWorkflow` plus ten activities
-  (six for the research workflow, two Crossref and two OpenAlex lookups).
+- `worker.py`: connects to Temporal and registers `ResearchWorkflow` plus twelve activities
+  (six for the research workflow, two lookups each for Crossref, OpenAlex and arXiv).
   Anything new must be registered here.
 - `workflows/research_workflow.py`, `ResearchWorkflow` is an LLM-driven loop:
   1. `llm_plan_research`: the LLM makes a research plan.
@@ -100,9 +100,22 @@ Next.js chat  ──workflow.start(ResearchWorkflow)──▶  Temporal server  
     candidate needs are requested (`select`). `OPENALEX_API_KEY` goes in an `Authorization`
     header, never the URL. Searches cost $0.001 of a daily budget of $1 with a key ($0.10
     without), about 1,000 a day; a spent budget answers 429 (`daily_budget`).
-  - `http.py`: the one GET all clients share; it maps every way a request fails to an error type.
+  - `arxiv.py`: lookup by arXiv ID (`id_list`; also from arXiv's DOI `10.48550/arXiv.<id>`; old
+    and new style ids, versions dropped) and search by title (the title as a phrase, `ti:"..."`, top 5; if that finds nothing, once
+    more with its meaningful words, for references that word the title slightly differently;
+    never every word with AND, since arXiv drops stop words and such a query finds nothing).
+    arXiv matches whole words, so a misspelled title finds nothing there; Crossref and OpenAlex
+    search fuzzily.
+    arXiv answers in Atom XML and reports some errors inside a normal answer (an entry by
+    "arXiv api core"), which the client raises as errors, never as papers. The client spaces its
+    requests by 3 s within a worker process (arXiv's limit: one request every 3 s, one connection).
+    Known limit: an answer emptied on the way (S3) looks exactly like "no such paper"; only
+    asking other sources (#16) catches it.
+  - `http.py`: the GET all clients share (JSON or text); it maps every way a request fails to an
+    error type.
   - `activities/lookup_activities.py`: `crossref_lookup_doi`, `crossref_search`,
-    `openalex_lookup_id` (DOI, else arXiv ID, else PMID) and `openalex_search`, one question each. They turn `SourceError` into Temporal errors (`type` = the error type, `non_retryable`
+    `openalex_lookup_id` (DOI, else arXiv ID, else PMID), `openalex_search`, `arxiv_lookup_id` and
+    `arxiv_search` (title only), one question each. They turn `SourceError` into Temporal errors (`type` = the error type, `non_retryable`
     for `bad_request`, a 429's `Retry-After` as the next retry delay) and define each source's
     retry policy and timeout for the workflow to use. arXiv DOIs (`10.48550/...`) are skipped: they are
     DataCite DOIs, not in Crossref.

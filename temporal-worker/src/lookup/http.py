@@ -25,6 +25,30 @@ async def get_json(
     The decoded JSON body of a 2xx answer; None for a 404 when `not_found_is_empty` (a lookup of
     an id the source does not know). Raises SourceError for everything else.
     """
+    response = await _get(source, url, params, headers, timeout, not_found_is_empty)
+    if response is None:
+        return None
+    try:
+        return response.json()
+    except ValueError as error:
+        raise SourceError(source, "bad_response", f"answer is not valid JSON ({len(response.content)} bytes)") from error
+
+
+async def get_text(source: Source, url: str, params: dict[str, Any], headers: dict[str, str], timeout: float) -> str:
+    """The body of a 2xx answer as text (for XML sources such as arXiv). Raises SourceError otherwise."""
+    response = await _get(source, url, params, headers, timeout, not_found_is_empty=False)
+    return response.text
+
+
+async def _get(
+    source: Source,
+    url: str,
+    params: dict[str, Any],
+    headers: dict[str, str],
+    timeout: float,
+    not_found_is_empty: bool,
+) -> httpx.Response | None:
+    """A 2xx response, or None for a 404 when `not_found_is_empty`; SourceError for the rest."""
     try:
         async with httpx.AsyncClient(timeout=timeout, headers=headers) as client:
             response = await client.get(url, params=params)
@@ -44,7 +68,4 @@ async def get_json(
         raise SourceError(source, "server_error", f"server error ({status})")
     if status >= 400:
         raise SourceError(source, "bad_request", f"request refused ({status}): {response.text[:200]}")
-    try:
-        return response.json()
-    except ValueError as error:
-        raise SourceError(source, "bad_response", f"answer is not valid JSON ({len(response.content)} bytes)") from error
+    return response

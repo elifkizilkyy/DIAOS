@@ -18,6 +18,7 @@ from temporalio import activity
 from temporalio.common import RetryPolicy
 from temporalio.exceptions import ApplicationError
 
+from src.lookup.arxiv import ArxivClient, normalise_arxiv_id
 from src.lookup.crossref import CrossrefClient
 from src.lookup.errors import SourceError
 from src.lookup.openalex import OpenAlexClient
@@ -42,6 +43,17 @@ OPENALEX_RETRY_POLICY = RetryPolicy(
     initial_interval=timedelta(seconds=1),
     backoff_coefficient=2.0,
     maximum_interval=timedelta(seconds=30),
+    maximum_attempts=4,
+    non_retryable_error_types=["bad_request"],
+)
+
+
+# arXiv allows one request every 3 s; retries start after that, and the client spaces requests.
+ARXIV_START_TO_CLOSE = timedelta(seconds=60)
+ARXIV_RETRY_POLICY = RetryPolicy(
+    initial_interval=timedelta(seconds=3),
+    backoff_coefficient=2.0,
+    maximum_interval=timedelta(seconds=60),
     maximum_attempts=4,
     non_retryable_error_types=["bad_request"],
 )
@@ -114,3 +126,32 @@ async def openalex_search(query: ReferenceQuery) -> SourceOutcome:
     except SourceError as error:
         raise _temporal_error(error) from error
     return SourceOutcome(source="openalex", query=f"search:{text}", status="answered", records=records)
+
+
+@activity.defn
+async def arxiv_lookup_id(query: ReferenceQuery) -> SourceOutcome:
+    """Ask arXiv for the reference's arXiv ID (also taken from arXiv's DOI, 10.48550/arXiv.<id>)."""
+    doi = normalise_doi(query.doi)
+    arxiv_id = normalise_arxiv_id(query.arxiv_id) or (normalise_arxiv_id(doi) if doi and doi.startswith("10.48550/arxiv.") else None)
+    if not arxiv_id:
+        return SourceOutcome(source="arxiv", query="id:", status="skipped", error="no arXiv ID")
+    activity.logger.info(f"arXiv lookup for {query.reference_id}: {arxiv_id}")
+    try:
+        records = await ArxivClient().lookup(arxiv_id)
+    except SourceError as error:
+        raise _temporal_error(error) from error
+    return SourceOutcome(source="arxiv", query=f"id:{arxiv_id}", status="answered", records=records)
+
+
+@activity.defn
+async def arxiv_search(query: ReferenceQuery) -> SourceOutcome:
+    """Search arXiv by title. Skipped without a title: arXiv's search does not suit printed references."""
+    title = " ".join((query.title or "").split())
+    if not title:
+        return SourceOutcome(source="arxiv", query="title:", status="skipped", error="no title")
+    activity.logger.info(f"arXiv search for {query.reference_id}")
+    try:
+        records = await ArxivClient().search(title)
+    except SourceError as error:
+        raise _temporal_error(error) from error
+    return SourceOutcome(source="arxiv", query=f"title:{title}", status="answered", records=records)
