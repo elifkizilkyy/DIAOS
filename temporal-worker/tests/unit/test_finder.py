@@ -9,12 +9,12 @@ import uuid
 
 import pytest
 from temporalio import activity
-from temporalio.exceptions import ActivityError, ApplicationError, TimeoutType
+from temporalio.exceptions import ActivityError, ApplicationError, RetryState, TimeoutType
 from temporalio.exceptions import TimeoutError as TemporalTimeoutError
 
 from src.lookup.finder import find_paper, id_lookups, searches, same_identifier
 from src.lookup.models import ReferenceQuery, SourceOutcome, SourceRecord
-from src.workflows.reference_lookup import SOURCE_OF, failed_outcome
+from src.workflows.reference_lookup import SOURCE_OF, failed_outcome, why_it_stopped
 
 ALL_FOUR = frozenset({"crossref", "openalex", "arxiv", "dblp"})
 DEFAULT = frozenset({"crossref", "openalex", "arxiv"})
@@ -136,8 +136,8 @@ def test_dblp_can_be_switched_back_on():
 # --- a lookup that fails for good ------------------------------------------------------------
 
 
-def activity_error(cause):
-    error = ActivityError("activity failed", scheduled_event_id=1, started_event_id=2, identity="w", activity_type="x", activity_id="1", retry_state=None)
+def activity_error(cause, retry_state=None):
+    error = ActivityError("activity failed", scheduled_event_id=1, started_event_id=2, identity="w", activity_type="x", activity_id="1", retry_state=retry_state)
     error.__cause__ = cause
     return error
 
@@ -155,6 +155,15 @@ def test_an_activity_timeout_is_a_timeout_and_anything_else_still_a_failure():
     assert (timed_out.error_type, timed_out.status) == ("timeout", "failed")
     assert (crashed.error_type, crashed.status) == ("bad_response", "failed")
     assert "KeyError" in crashed.error or "boom" in crashed.error
+
+
+@pytest.mark.unit
+def test_the_log_says_why_retrying_stopped():
+    blocked = ApplicationError("turned away", type="blocked", non_retryable=True)
+    assert why_it_stopped(activity_error(blocked, RetryState.NON_RETRYABLE_FAILURE)) == "not retryable"
+    assert why_it_stopped(activity_error(blocked, RetryState.MAXIMUM_ATTEMPTS_REACHED)) == "gave up after all attempts"
+    assert why_it_stopped(activity_error(blocked, RetryState.TIMEOUT)) == "ran out of time"
+    assert why_it_stopped(activity_error(blocked)) == "stopped (unknown)"
 
 
 # --- the real workflow on Temporal's test server ----------------------------------------------

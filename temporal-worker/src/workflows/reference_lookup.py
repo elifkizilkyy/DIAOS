@@ -17,7 +17,7 @@ from typing import get_args
 
 from temporalio import workflow
 from temporalio.common import RetryPolicy
-from temporalio.exceptions import ActivityError, ApplicationError
+from temporalio.exceptions import ActivityError, ApplicationError, RetryState
 from temporalio.exceptions import TimeoutError as TemporalTimeoutError
 
 with workflow.unsafe.imports_passed_through():
@@ -42,6 +42,16 @@ POLICIES: dict[Source, tuple[timedelta, RetryPolicy]] = {
     "dblp": (activities.DBLP_START_TO_CLOSE, activities.DBLP_RETRY_POLICY),
 }
 KNOWN_ERROR_TYPES = set(get_args(ErrorType))
+WHY_IT_STOPPED = {
+    RetryState.NON_RETRYABLE_FAILURE: "not retryable",
+    RetryState.MAXIMUM_ATTEMPTS_REACHED: "gave up after all attempts",
+    RetryState.TIMEOUT: "ran out of time",
+}
+
+
+def why_it_stopped(error: ActivityError) -> str:
+    """Why Temporal stopped retrying a lookup, for the log."""
+    return WHY_IT_STOPPED.get(error.retry_state, f"stopped ({error.retry_state.name if error.retry_state else 'unknown'})")
 
 
 def failed_outcome(name: str, error: ActivityError) -> SourceOutcome:
@@ -63,7 +73,7 @@ async def run_lookup(name: str, query: ReferenceQuery) -> SourceOutcome:
     try:
         return await workflow.execute_activity(ACTIVITIES[name], query, start_to_close_timeout=timeout, retry_policy=policy)
     except ActivityError as error:
-        workflow.logger.warning(f"{name} failed for {query.reference_id} after retries: {error.cause}")
+        workflow.logger.warning(f"{name} failed for good for {query.reference_id}: {why_it_stopped(error)} ({error.cause})")
         return failed_outcome(name, error)
 
 
