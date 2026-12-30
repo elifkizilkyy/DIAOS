@@ -20,6 +20,7 @@ from temporalio.exceptions import ApplicationError
 
 from src.lookup.arxiv import ArxivClient, normalise_arxiv_id
 from src.lookup.crossref import CrossrefClient
+from src.lookup.dblp import DblpClient
 from src.lookup.errors import SourceError
 from src.lookup.openalex import OpenAlexClient
 from src.lookup.models import ReferenceQuery, SourceOutcome, normalise_doi
@@ -52,6 +53,17 @@ OPENALEX_RETRY_POLICY = RetryPolicy(
 ARXIV_START_TO_CLOSE = timedelta(seconds=60)
 ARXIV_RETRY_POLICY = RetryPolicy(
     initial_interval=timedelta(seconds=3),
+    backoff_coefficient=2.0,
+    maximum_interval=timedelta(seconds=60),
+    maximum_attempts=4,
+    non_retryable_error_types=["bad_request"],
+)
+
+
+# DBLP publishes no limit; the client spaces requests by 1 s, retries start after 2 s.
+DBLP_START_TO_CLOSE = timedelta(seconds=30)
+DBLP_RETRY_POLICY = RetryPolicy(
+    initial_interval=timedelta(seconds=2),
     backoff_coefficient=2.0,
     maximum_interval=timedelta(seconds=60),
     maximum_attempts=4,
@@ -155,3 +167,17 @@ async def arxiv_search(query: ReferenceQuery) -> SourceOutcome:
     except SourceError as error:
         raise _temporal_error(error) from error
     return SourceOutcome(source="arxiv", query=f"title:{title}", status="answered", records=records)
+
+
+@activity.defn
+async def dblp_search(query: ReferenceQuery) -> SourceOutcome:
+    """Search DBLP by title (DBLP has no DOI lookup). Skipped without a title."""
+    title = " ".join((query.title or "").split())
+    if not title:
+        return SourceOutcome(source="dblp", query="title:", status="skipped", error="no title")
+    activity.logger.info(f"DBLP search for {query.reference_id}")
+    try:
+        records = await DblpClient().search(title)
+    except SourceError as error:
+        raise _temporal_error(error) from error
+    return SourceOutcome(source="dblp", query=f"title:{title}", status="answered", records=records)

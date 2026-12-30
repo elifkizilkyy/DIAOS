@@ -29,6 +29,7 @@ from src.activities.lookup_activities import (  # noqa: E402
     arxiv_search,
     crossref_lookup_doi,
     crossref_search,
+    dblp_search,
     openalex_lookup_id,
     openalex_search,
 )
@@ -78,12 +79,13 @@ async def main() -> None:
                 openalex_search,
                 arxiv_lookup_id,
                 arxiv_search,
+                dblp_search,
             ],
         )
         
         logger.info("Worker started successfully")
         logger.info("Available workflows: ResearchWorkflow")
-        logger.info("Available activities: dynamic_tool_activity, llm_analyze, llm_plan_research, registry activities, Crossref, OpenAlex and arXiv lookups")
+        logger.info("Available activities: dynamic_tool_activity, llm_analyze, llm_plan_research, registry activities, Crossref, OpenAlex, arXiv and DBLP lookups")
         
         # Run worker. External HTTP calls are recorded or replayed when DIAOS_HTTP_MODE says so
         # (issue #13); in the default live mode nothing changes.

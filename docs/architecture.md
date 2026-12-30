@@ -36,8 +36,8 @@ Next.js chat  ──workflow.start(ResearchWorkflow)──▶  Temporal server  
 
 ## Worker (`temporal-worker/src/`)
 
-- `worker.py`: connects to Temporal and registers `ResearchWorkflow` plus twelve activities
-  (six for the research workflow, two lookups each for Crossref, OpenAlex and arXiv).
+- `worker.py`: connects to Temporal and registers `ResearchWorkflow` plus thirteen activities
+  (six for the research workflow, two lookups each for Crossref, OpenAlex and arXiv, one for DBLP).
   Anything new must be registered here.
 - `workflows/research_workflow.py`, `ResearchWorkflow` is an LLM-driven loop:
   1. `llm_plan_research`: the LLM makes a research plan.
@@ -111,11 +111,16 @@ Next.js chat  ──workflow.start(ResearchWorkflow)──▶  Temporal server  
     requests by 3 s within a worker process (arXiv's limit: one request every 3 s, one connection).
     Known limit: an answer emptied on the way (S3) looks exactly like "no such paper"; only
     asking other sources (#16) catches it.
+  - `dblp.py`: search by title only (`/search/publ/api`, JSON, top 5; DBLP has no DOI lookup).
+    Covers CS conferences and journals, including proceedings that Crossref and arXiv miss. The
+    client absorbs DBLP's quirks (one author or one hit as an object, "Wei Wang 0001", titles
+    ending in a period, string years) and spaces requests by 1 s: DBLP publishes no limit and
+    uses bot protection on its website, so this is our own politeness setting.
   - `http.py`: the GET all clients share (JSON or text); it maps every way a request fails to an
-    error type.
+    error type. `spacing.py`: keeps one source's requests apart within a worker process.
   - `activities/lookup_activities.py`: `crossref_lookup_doi`, `crossref_search`,
-    `openalex_lookup_id` (DOI, else arXiv ID, else PMID), `openalex_search`, `arxiv_lookup_id` and
-    `arxiv_search` (title only), one question each. They turn `SourceError` into Temporal errors (`type` = the error type, `non_retryable`
+    `openalex_lookup_id` (DOI, else arXiv ID, else PMID), `openalex_search`, `arxiv_lookup_id`,
+    `arxiv_search` (title only) and `dblp_search` (title only), one question each. They turn `SourceError` into Temporal errors (`type` = the error type, `non_retryable`
     for `bad_request`, a 429's `Retry-After` as the next retry delay) and define each source's
     retry policy and timeout for the workflow to use. arXiv DOIs (`10.48550/...`) are skipped: they are
     DataCite DOIs, not in Crossref.

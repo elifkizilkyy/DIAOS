@@ -19,16 +19,14 @@ is indistinguishable from a real "no such paper"; only asking other sources (#16
 
 from __future__ import annotations
 
-import asyncio
 import os
 import re
-import threading
-import time
 import xml.etree.ElementTree as ET
 from typing import Any
 
 from .errors import SourceError
 from .http import get_text
+from .spacing import Spacing
 from .models import SourceRecord, normalise_doi
 
 BASE_URL_ENV = "ARXIV_BASE_URL"  # tests point this at a local server
@@ -76,25 +74,7 @@ def is_arxiv_id(value: str) -> bool:
     return bool(NEW_STYLE_ID.match(value) or OLD_STYLE_ID.match(value))
 
 
-class _Spacing:
-    """Keeps requests at least `interval` seconds apart within this process, across event loops."""
-
-    def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._next_free = 0.0
-
-    async def wait(self, interval: float) -> None:
-        if interval <= 0:
-            return
-        with self._lock:
-            now = time.monotonic()
-            start = max(now, self._next_free)
-            self._next_free = start + interval
-        if start > now:
-            await asyncio.sleep(start - now)
-
-
-_spacing = _Spacing()
+_spacing = Spacing()
 
 
 class ArxivClient:
