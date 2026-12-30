@@ -87,7 +87,8 @@ Next.js chat  ──workflow.start(ResearchWorkflow)──▶  Temporal server  
     (the source could not answer after all retries) or `skipped` (not asked, with the reason).
     Only `answered` with `[]` is evidence for `not_found`; `failed` leads to `could_not_verify`.
   - Clients raise `SourceError` with a fixed `error_type`: `timeout`, `rate_limited`,
-    `server_error`, `unreachable` and `bad_response` are retried; `bad_request` is not.
+    `server_error`, `unreachable` and `bad_response` are retried; `bad_request` and `blocked`
+    (a bot-protection page instead of data; never bypassed) are not.
   - `crossref.py`: DOI lookup (`/works/{doi}`; a 404 is an answer with no records) and search
     with the reference as printed (`query.bibliographic`, top 5). A search that reports results
     but delivers no items is `bad_response`, not "none found" (an emptied answer, S3).
@@ -114,8 +115,10 @@ Next.js chat  ──workflow.start(ResearchWorkflow)──▶  Temporal server  
   - `dblp.py`: search by title only (`/search/publ/api`, JSON, top 5; DBLP has no DOI lookup).
     Covers CS conferences and journals, including proceedings that Crossref and arXiv miss. The
     client absorbs DBLP's quirks (one author or one hit as an object, "Wei Wang 0001", titles
-    ending in a period, string years) and spaces requests by 1 s: DBLP publishes no limit and
-    uses bot protection on its website, so this is our own politeness setting.
+    ending in a period, string years) and spaces requests by 1 s: DBLP publishes no limit, so this
+    is our own politeness setting. Since December 2026 every DBLP address answers automated API
+    requests with an Anubis bot-protection page (HTTP 202, HTML); the client raises `blocked`
+    and never tries to pass it (F-010).
   - `http.py`: the GET all clients share (JSON or text); it maps every way a request fails to an
     error type. `spacing.py`: keeps one source's requests apart within a worker process.
   - `activities/lookup_activities.py`: `crossref_lookup_doi`, `crossref_search`,

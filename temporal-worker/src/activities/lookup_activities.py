@@ -4,7 +4,8 @@ Lookup activities: one question to one source about one reference (#15).
 Each activity raises when the source cannot answer, so Temporal retries it (REQ-R-05, CLAUDE.md):
 - retryable errors (timeout, rate_limited, server_error, unreachable, bad_response) are retried
   under the source's retry policy; a 429's Retry-After sets the next delay;
-- bad_request is non-retryable: the same request fails the same way.
+- bad_request and blocked are non-retryable: the same request fails the same way, and a
+  bot-protection page cannot be retried past.
 
 The workflow turns a failure that survives all retries into a `failed` SourceOutcome; that, and
 not an empty record list, is what leads to `could_not_verify`.
@@ -33,7 +34,7 @@ CROSSREF_RETRY_POLICY = RetryPolicy(
     backoff_coefficient=2.0,
     maximum_interval=timedelta(seconds=30),
     maximum_attempts=4,
-    non_retryable_error_types=["bad_request"],
+    non_retryable_error_types=["bad_request", "blocked"],
 )
 
 
@@ -45,7 +46,7 @@ OPENALEX_RETRY_POLICY = RetryPolicy(
     backoff_coefficient=2.0,
     maximum_interval=timedelta(seconds=30),
     maximum_attempts=4,
-    non_retryable_error_types=["bad_request"],
+    non_retryable_error_types=["bad_request", "blocked"],
 )
 
 
@@ -56,7 +57,7 @@ ARXIV_RETRY_POLICY = RetryPolicy(
     backoff_coefficient=2.0,
     maximum_interval=timedelta(seconds=60),
     maximum_attempts=4,
-    non_retryable_error_types=["bad_request"],
+    non_retryable_error_types=["bad_request", "blocked"],
 )
 
 
@@ -67,7 +68,7 @@ DBLP_RETRY_POLICY = RetryPolicy(
     backoff_coefficient=2.0,
     maximum_interval=timedelta(seconds=60),
     maximum_attempts=4,
-    non_retryable_error_types=["bad_request"],
+    non_retryable_error_types=["bad_request", "blocked"],
 )
 
 

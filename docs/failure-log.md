@@ -42,6 +42,22 @@ when the 2 h test limit stopped it; the client sets no workflow timeout, so in r
 Silent or never-ending runs out of 6 fault cases: main 6/6, #37 2/6, #38 1/6, #41 0/6.
 Runs Temporal shows as FAILED: main 0/6, #37 0/6, #38 0/6, #41 6/6.
 
+### F-010: DBLP turns away every automated API request
+- **Scenario:** S7 (a source unavailable), in reality rather than injected
+- **Date / found by:** 2026-12-29, Elif (live test of the DBLP client, #15)
+- **Symptom:** `https://dblp.org/search/publ/api?...&format=json` answers HTTP 202 with an HTML page
+  "Making sure you're not a bot!" (Anubis bot protection) instead of JSON. The same on both
+  official mirrors (dblp.uni-trier.de, dblp.dagstuhl.de) and with any User-Agent.
+- **How to reproduce:** `curl -s -o /dev/null -w "%{http_code} %{content_type}" "https://dblp.org/search/publ/api?q=attention&format=json"`
+- **Root cause:** DBLP put its whole site, the API included, behind Anubis, which requires a
+  browser to solve a JavaScript proof of work. An API client cannot, and must not try to.
+- **Fix:** the client recognises a bot-protection page and raises the non-retryable error type
+  `blocked` instead of `bad_response` (which would be retried in vain); the reference then gets
+  `could_not_verify` from DBLP, never `not_found`. DBLP itself stays unavailable: options are
+  continuing with Crossref, OpenAlex and arXiv, asking the DBLP team for API access, or querying
+  DBLP's open data dump locally.
+- **Measurement:** DBLP requests answered with data: 0 of 6 (3 addresses x 2 User-Agents).
+
 ### F-009: A tool's error result counts as a successful activity
 - **Scenario:** S6 (paper not available); the same pattern as F-001, for errors that are returned
   instead of raised

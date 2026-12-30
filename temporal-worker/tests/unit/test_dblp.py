@@ -62,6 +62,15 @@ class FakeDblp(http.server.BaseHTTPRequestHandler):
         status = 200
         if parts.path != "/search/publ/api":
             status, body = 404, {"error": "not found"}
+        elif "bot wall" in query:
+            page = '<!doctype html><html><head><title>Making sure you&#39;re not a bot!</title><link rel="stylesheet" href="/.within.website/x/xess/xess.min.css"></head></html>'
+            data = page.encode()
+            self.send_response(202)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         elif "bad request" in query:
             status, body = 400, {"error": "bad query"}
         elif "nothing" in query:
@@ -179,6 +188,15 @@ def test_an_emptied_answer_is_an_error_not_none_found(dblp):
 
 
 @pytest.mark.unit
+def test_a_bot_protection_page_is_blocked_and_not_retried(dblp):
+    """Seen live in December 2026: every DBLP address answers HTTP 202 with an Anubis page."""
+    with pytest.raises(SourceError) as raised:
+        run(dblp.search("bot wall"))
+    assert (raised.value.error_type, raised.value.retryable) == ("blocked", False)
+    assert "bot protection" in str(raised.value)
+
+
+@pytest.mark.unit
 def test_a_refused_request_is_not_retryable(dblp):
     with pytest.raises(SourceError) as raised:
         run(dblp.search("bad request"))
@@ -215,3 +233,7 @@ async def test_activity_raises_temporal_errors_with_the_error_type(dblp):
         with pytest.raises(ApplicationError) as raised:
             await ActivityEnvironment().run(dblp_search, reference(title="Attention"))
     assert (raised.value.type, raised.value.non_retryable) == ("server_error", False)
+
+    with pytest.raises(ApplicationError) as raised:
+        await ActivityEnvironment().run(dblp_search, reference(title="bot wall"))
+    assert (raised.value.type, raised.value.non_retryable) == ("blocked", True)

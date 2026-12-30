@@ -24,8 +24,9 @@ Status = Literal["answered", "failed", "skipped"]
 
 # Fixed error types, so the evaluation (#26) can count failures per fault scenario.
 # timeout, rate_limited, server_error, unreachable and bad_response are retried;
-# bad_request is not (the same request fails the same way).
-ErrorType = Literal["timeout", "rate_limited", "server_error", "unreachable", "bad_response", "bad_request"]
+# bad_request is not (the same request fails the same way), and neither is blocked (the source
+# turns automated clients away, e.g. with a bot-protection page; retrying cannot get past it).
+ErrorType = Literal["timeout", "rate_limited", "server_error", "unreachable", "bad_response", "bad_request", "blocked"]
 RETRYABLE_ERROR_TYPES = ("timeout", "rate_limited", "server_error", "unreachable", "bad_response")
 
 

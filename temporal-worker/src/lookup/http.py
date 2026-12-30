@@ -68,4 +68,18 @@ async def _get(
         raise SourceError(source, "server_error", f"server error ({status})")
     if status >= 400:
         raise SourceError(source, "bad_request", f"request refused ({status}): {response.text[:200]}")
+    if _is_bot_challenge(response):
+        raise SourceError(source, "blocked", f"turned away by bot protection (HTTP {status}, {len(response.content)} bytes of HTML)")
     return response
+
+
+# Markers of a bot-protection page answered in place of the data (e.g. Anubis, which DBLP uses:
+# HTTP 202 and an HTML page "Making sure you're not a bot!"). The client never tries to pass it.
+BOT_CHALLENGE_MARKERS = ("making sure you&#39;re not a bot", "making sure you're not a bot", "/.within.website/", "anubis")
+
+
+def _is_bot_challenge(response: httpx.Response) -> bool:
+    if "html" not in response.headers.get("content-type", "").lower():
+        return False
+    head = response.text[:4000].lower()
+    return any(marker in head for marker in BOT_CHALLENGE_MARKERS)
