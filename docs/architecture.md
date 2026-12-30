@@ -36,8 +36,9 @@ Next.js chat  ──workflow.start(ResearchWorkflow)──▶  Temporal server  
 
 ## Worker (`temporal-worker/src/`)
 
-- `worker.py`: connects to Temporal and registers `ResearchWorkflow` plus thirteen activities
-  (six for the research workflow, two lookups each for Crossref, OpenAlex and arXiv, one for DBLP).
+- `worker.py`: connects to Temporal and registers `ResearchWorkflow` and `ReferenceLookupWorkflow`
+  plus thirteen activities (six for the research workflow, two lookups each for Crossref, OpenAlex
+  and arXiv, one for DBLP).
   Anything new must be registered here.
 - `workflows/research_workflow.py`, `ResearchWorkflow` is an LLM-driven loop:
   1. `llm_plan_research`: the LLM makes a research plan.
@@ -78,8 +79,8 @@ Next.js chat  ──workflow.start(ResearchWorkflow)──▶  Temporal server  
     activity's retries see it.
   - **Measured and improved** with the `improve-extraction` skill (`.claude/skills/`). The numbers
     are in `experiments/extraction/results.md`.
-- `lookup/`: reference lookup in the literature sources (issue #15). Not called by a workflow yet;
-  the verifier workflow (#27) will.
+- `lookup/`: reference lookup in the literature sources (issue #15). Run per reference by
+  `ReferenceLookupWorkflow` for now; the verifier workflow (#27) will call the same finder.
   - `models.py`: the interface agreed in #15 between extraction/matching and the source clients:
     `ReferenceQuery` in, `SourceOutcome` per source and question out, with `SourceRecord`
     candidates that keep the source's own record as `raw` (the evidence, REQ-F-08).
@@ -127,6 +128,28 @@ Next.js chat  ──workflow.start(ResearchWorkflow)──▶  Temporal server  
     for `bad_request`, a 429's `Retry-After` as the next retry delay) and define each source's
     retry policy and timeout for the workflow to use. arXiv DOIs (`10.48550/...`) are skipped: they are
     DataCite DOIs, not in Crossref.
+  - `finder.py`, the paper finder: which sources to ask for one reference, and in which order.
+    Pure logic with no Temporal or HTTP imports (it runs inside workflow code); the workflow
+    passes in how to run one lookup.
+    1. Identifier lookups first, in parallel: Crossref for a DOI (not arXiv's), OpenAlex for a
+       DOI, arXiv ID or PMID, arXiv for an arXiv ID.
+    2. If one of them returns a record with the reference's own DOI or arXiv ID, stop: the
+       searches are recorded as `skipped` ("not needed: … returned the reference's own
+       identifier"). A failed identifier lookup never stops the search.
+    3. Otherwise the searches, in parallel: Crossref and OpenAlex (title, or the reference as
+       printed), arXiv and DBLP (title only).
+    4. Every source appears in the `LookupResult`: one it had nothing to ask is `skipped`
+       ("nothing to ask"), a disabled one `skipped` with the reason.
+    By default Crossref, OpenAlex and arXiv are asked; DBLP is off while it turns automated
+    clients away (F-010). Deciding which candidate is the paper is matching's job (#22), not the
+    finder's: it only gathers what the sources answered.
+- `workflows/reference_lookup.py`, `ReferenceLookupWorkflow(query, sources=None) -> LookupResult`:
+  runs the finder for one reference, each lookup as its activity with its source's timeout and
+  retry policy. A lookup that still fails after its retries becomes a `failed` outcome with the
+  client's error type (an activity timeout is `timeout`, any other error `bad_response`), never an
+  empty answer, so it can't turn into `not_found` (REQ-F-04). Which sources are asked is a
+  workflow argument rather than an environment variable, because workflow code must give the same
+  result on every replay; pass `["crossref", "openalex", "arxiv", "dblp"]` to ask DBLP again.
 - `reliability/`: measurement infrastructure, not application code. `recording.py` records and
   replays external HTTP calls, `faults.py` injects faults (both below). `worker.py` runs the
   worker inside both.

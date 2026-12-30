@@ -19,6 +19,7 @@ load_dotenv(env_path)
 # Imports below run after load_dotenv() on purpose: workflows and activities
 # may read environment variables (e.g. API keys) at import time.
 # Import workflows
+from src.workflows.reference_lookup import ReferenceLookupWorkflow  # noqa: E402
 from src.workflows.research_workflow import ResearchWorkflow  # noqa: E402
 
 # Import activities
@@ -65,7 +66,7 @@ async def main() -> None:
         worker = Worker(
             client,
             task_queue=task_queue,
-            workflows=[ResearchWorkflow],
+            workflows=[ResearchWorkflow, ReferenceLookupWorkflow],
             activities=[
                 dynamic_tool_activity,
                 llm_analyze,
@@ -84,7 +85,7 @@ async def main() -> None:
         )
         
         logger.info("Worker started successfully")
-        logger.info("Available workflows: ResearchWorkflow")
+        logger.info("Available workflows: ResearchWorkflow, ReferenceLookupWorkflow")
         logger.info("Available activities: dynamic_tool_activity, llm_analyze, llm_plan_research, registry activities, Crossref, OpenAlex, arXiv and DBLP lookups")
         
         # Run worker. External HTTP calls are recorded or replayed when DIAOS_HTTP_MODE says so
