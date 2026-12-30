@@ -19,11 +19,21 @@ load_dotenv(env_path)
 # Imports below run after load_dotenv() on purpose: workflows and activities
 # may read environment variables (e.g. API keys) at import time.
 # Import workflows
+from src.workflows.reference_lookup import ReferenceLookupWorkflow  # noqa: E402
 from src.workflows.research_workflow import ResearchWorkflow  # noqa: E402
 
 # Import activities
 from src.activities.dynamic_tool_activity import dynamic_tool_activity  # noqa: E402
 from src.activities.llm_activities import llm_analyze, llm_plan_research  # noqa: E402
+from src.activities.lookup_activities import (  # noqa: E402
+    arxiv_lookup_id,
+    arxiv_search,
+    crossref_lookup_doi,
+    crossref_search,
+    dblp_search,
+    openalex_lookup_id,
+    openalex_search,
+)
 from src.activities.tool_registry_activities import get_available_tools, get_tool_descriptions, validate_tool_usage  # noqa: E402
 from src.reliability.faults import fault_injection  # noqa: E402
 from src.reliability.recording import http_recording  # noqa: E402
@@ -56,7 +66,7 @@ async def main() -> None:
         worker = Worker(
             client,
             task_queue=task_queue,
-            workflows=[ResearchWorkflow],
+            workflows=[ResearchWorkflow, ReferenceLookupWorkflow],
             activities=[
                 dynamic_tool_activity,
                 llm_analyze,
@@ -64,12 +74,19 @@ async def main() -> None:
                 get_available_tools,
                 get_tool_descriptions,
                 validate_tool_usage,
+                crossref_lookup_doi,
+                crossref_search,
+                openalex_lookup_id,
+                openalex_search,
+                arxiv_lookup_id,
+                arxiv_search,
+                dblp_search,
             ],
         )
         
         logger.info("Worker started successfully")
-        logger.info("Available workflows: ResearchWorkflow")
-        logger.info("Available activities: dynamic_tool_activity, llm_analyze, llm_plan_research, registry activities")
+        logger.info("Available workflows: ResearchWorkflow, ReferenceLookupWorkflow")
+        logger.info("Available activities: dynamic_tool_activity, llm_analyze, llm_plan_research, registry activities, Crossref, OpenAlex, arXiv and DBLP lookups")
         
         # Run worker. External HTTP calls are recorded or replayed when DIAOS_HTTP_MODE says so
         # (issue #13); in the default live mode nothing changes.

@@ -36,7 +36,9 @@ Next.js chat  ──workflow.start(ResearchWorkflow)──▶  Temporal server  
 
 ## Worker (`temporal-worker/src/`)
 
-- `worker.py`: connects to Temporal and registers `ResearchWorkflow` plus six activities.
+- `worker.py`: connects to Temporal and registers `ResearchWorkflow` and `ReferenceLookupWorkflow`
+  plus thirteen activities (six for the research workflow, two lookups each for Crossref, OpenAlex
+  and arXiv, one for DBLP).
   Anything new must be registered here.
 - `workflows/research_workflow.py`, `ResearchWorkflow` is an LLM-driven loop:
   1. `llm_plan_research`: the LLM makes a research plan.
@@ -77,6 +79,77 @@ Next.js chat  ──workflow.start(ResearchWorkflow)──▶  Temporal server  
     activity's retries see it.
   - **Measured and improved** with the `improve-extraction` skill (`.claude/skills/`). The numbers
     are in `experiments/extraction/results.md`.
+- `lookup/`: reference lookup in the literature sources (issue #15). Run per reference by
+  `ReferenceLookupWorkflow` for now; the verifier workflow (#27) will call the same finder.
+  - `models.py`: the interface agreed in #15 between extraction/matching and the source clients:
+    `ReferenceQuery` in, `SourceOutcome` per source and question out, with `SourceRecord`
+    candidates that keep the source's own record as `raw` (the evidence, REQ-F-08).
+  - Each outcome is `answered` (records, or `[]` for "the source knows no such paper"), `failed`
+    (the source could not answer after all retries) or `skipped` (not asked, with the reason).
+    Only `answered` with `[]` is evidence for `not_found`; `failed` leads to `could_not_verify`.
+  - Clients raise `SourceError` with a fixed `error_type`: `timeout`, `rate_limited`,
+    `server_error`, `unreachable` and `bad_response` are retried; `bad_request` and `blocked`
+    (a bot-protection page instead of data; never bypassed) are not.
+  - `crossref.py`: DOI lookup (`/works/{doi}`; a 404 is an answer with no records) and search
+    with the reference as printed (`query.bibliographic`, top 5). A search that reports results
+    but delivers no items is `bad_response`, not "none found" (an emptied answer, S3).
+    `CONTACT_EMAIL` puts the requests in Crossref's polite pool (10/s for DOIs, 3/s for searches,
+    3 at a time; without it 5/s and 1/s, one at a time).
+  - `openalex.py`: lookup by DOI, arXiv ID or PMID (`/works/doi:…`, `/works/arxiv:…`,
+    `/works/pmid:…`; free; a 404 is an answer with no records) and search by title, or by the
+    reference as printed when there is no title (`search=`, top 5, at most 300 characters). An
+    arXiv ID finds the work holding arXiv's DOI, so preprints are covered. Only the fields a
+    candidate needs are requested (`select`). `OPENALEX_API_KEY` goes in an `Authorization`
+    header, never the URL. Searches cost $0.001 of a daily budget of $1 with a key ($0.10
+    without), about 1,000 a day; a spent budget answers 429 (`daily_budget`).
+  - `arxiv.py`: lookup by arXiv ID (`id_list`; also from arXiv's DOI `10.48550/arXiv.<id>`; old
+    and new style ids, versions dropped) and search by title (the title as a phrase, `ti:"..."`, top 5; if that finds nothing, once
+    more with its meaningful words, for references that word the title slightly differently;
+    never every word with AND, since arXiv drops stop words and such a query finds nothing).
+    arXiv matches whole words, so a misspelled title finds nothing there; Crossref and OpenAlex
+    search fuzzily.
+    arXiv answers in Atom XML and reports some errors inside a normal answer (an entry by
+    "arXiv api core"), which the client raises as errors, never as papers. The client spaces its
+    requests by 3 s within a worker process (arXiv's limit: one request every 3 s, one connection).
+    Known limit: an answer emptied on the way (S3) looks exactly like "no such paper"; only
+    asking other sources (#16) catches it.
+  - `dblp.py`: search by title only (`/search/publ/api`, JSON, top 5; DBLP has no DOI lookup).
+    Covers CS conferences and journals, including proceedings that Crossref and arXiv miss. The
+    client absorbs DBLP's quirks (one author or one hit as an object, "Wei Wang 0001", titles
+    ending in a period, string years) and spaces requests by 1 s: DBLP publishes no limit, so this
+    is our own politeness setting. Since December 2026 every DBLP address answers automated API
+    requests with an Anubis bot-protection page (HTTP 202, HTML); the client raises `blocked`
+    and never tries to pass it (F-010).
+  - `http.py`: the GET all clients share (JSON or text); it maps every way a request fails to an
+    error type. `spacing.py`: keeps one source's requests apart within a worker process.
+  - `activities/lookup_activities.py`: `crossref_lookup_doi`, `crossref_search`,
+    `openalex_lookup_id` (DOI, else arXiv ID, else PMID), `openalex_search`, `arxiv_lookup_id`,
+    `arxiv_search` (title only) and `dblp_search` (title only), one question each. They turn `SourceError` into Temporal errors (`type` = the error type, `non_retryable`
+    for `bad_request`, a 429's `Retry-After` as the next retry delay) and define each source's
+    retry policy and timeout for the workflow to use. arXiv DOIs (`10.48550/...`) are skipped: they are
+    DataCite DOIs, not in Crossref.
+  - `finder.py`, the paper finder: which sources to ask for one reference, and in which order.
+    Pure logic with no Temporal or HTTP imports (it runs inside workflow code); the workflow
+    passes in how to run one lookup.
+    1. Identifier lookups first, in parallel: Crossref for a DOI (not arXiv's), OpenAlex for a
+       DOI, arXiv ID or PMID, arXiv for an arXiv ID.
+    2. If one of them returns a record with the reference's own DOI or arXiv ID, stop: the
+       searches are recorded as `skipped` ("not needed: … returned the reference's own
+       identifier"). A failed identifier lookup never stops the search.
+    3. Otherwise the searches, in parallel: Crossref and OpenAlex (title, or the reference as
+       printed), arXiv and DBLP (title only).
+    4. Every source appears in the `LookupResult`: one it had nothing to ask is `skipped`
+       ("nothing to ask"), a disabled one `skipped` with the reason.
+    By default Crossref, OpenAlex and arXiv are asked; DBLP is off while it turns automated
+    clients away (F-010). Deciding which candidate is the paper is matching's job (#22), not the
+    finder's: it only gathers what the sources answered.
+- `workflows/reference_lookup.py`, `ReferenceLookupWorkflow(query, sources=None) -> LookupResult`:
+  runs the finder for one reference, each lookup as its activity with its source's timeout and
+  retry policy. A lookup that still fails after its retries becomes a `failed` outcome with the
+  client's error type (an activity timeout is `timeout`, any other error `bad_response`), never an
+  empty answer, so it can't turn into `not_found` (REQ-F-04). Which sources are asked is a
+  workflow argument rather than an environment variable, because workflow code must give the same
+  result on every replay; pass `["crossref", "openalex", "arxiv", "dblp"]` to ask DBLP again.
 - `reliability/`: measurement infrastructure, not application code. `recording.py` records and
   replays external HTTP calls, `faults.py` injects faults (both below). `worker.py` runs the
   worker inside both.

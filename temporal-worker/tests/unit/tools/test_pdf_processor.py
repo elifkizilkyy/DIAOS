@@ -106,8 +106,10 @@ async def test_process_pdf_content_empty_url():
 @pytest.mark.asyncio
 async def test_process_pdf_content_invalid_url():
     """A failed download raises, so the Temporal activity fails and its retry policy applies."""
+    # ".invalid" is reserved and never resolves (RFC 2606). The test used a made-up .com domain
+    # until December 2026, when someone registered it and the "failed" download started to succeed.
     args = {
-        "pdf_url": "https://invalid-url-that-does-not-exist.com/paper.pdf"
+        "pdf_url": "https://paper.invalid/paper.pdf"
     }
 
     with pytest.raises(requests.exceptions.RequestException):
